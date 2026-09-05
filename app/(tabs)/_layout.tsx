@@ -1,18 +1,55 @@
-import { Tabs, useRouter } from 'expo-router';
-import { Archive, Heart, Plus } from 'lucide-react-native';
-import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-
-function Header() {
-  const router = useRouter();
-  const insets = useSafeAreaInsets();
-  const { width } = useWindowDimensions();
-  const horizontalPadding = Math.max(16, Math.min(28, width * 0.055));
-  return <View style={[styles.header, { paddingTop: insets.top + 10, paddingHorizontal: horizontalPadding, minHeight: insets.top + 62 }]}><Text numberOfLines={1} style={styles.logo}>CROWN <Text style={styles.ampersand}>&</Text> VAULT</Text><Pressable accessibilityLabel="Add watch" style={styles.plus} onPress={() => router.push('/add-watch')}><Plus size={22} color="#ffffff" /></Pressable></View>;
-}
+import { Tabs } from 'expo-router';
+import { Heart, Shield } from 'lucide-react-native';
+import { StyleSheet } from 'react-native';
 
 export default function TabsLayout() {
-  return <Tabs screenOptions={{ header: () => <Header />, tabBarActiveTintColor: '#ffffff', tabBarInactiveTintColor: '#737373', tabBarActiveBackgroundColor: '#1A1A1A', tabBarStyle: styles.tabBar, tabBarLabelStyle: styles.tabLabel, tabBarItemStyle: styles.tabItem, tabBarHideOnKeyboard: true }}><Tabs.Screen name="index" options={{ title: 'My Vault', tabBarIcon: ({ color, size }) => <Archive color={color} size={size} /> }} /><Tabs.Screen name="wishlist" options={{ title: 'Wishlist', tabBarIcon: ({ color, size }) => <Heart color={color} size={size} /> }} /></Tabs>;
+  return (
+    <Tabs
+      screenOptions={{
+        headerShown: false,
+        tabBarActiveTintColor: '#171717',
+        tabBarInactiveTintColor: '#a3a3a3',
+        tabBarStyle: styles.tabBar,
+        tabBarLabelStyle: styles.tabLabel,
+        tabBarItemStyle: styles.tabItem,
+        tabBarHideOnKeyboard: true,
+      }}
+    >
+      <Tabs.Screen
+        name="index"
+        options={{
+          title: 'My Vault',
+          tabBarIcon: ({ color, size }) => <Shield color={color} size={size ?? 22} />,
+        }}
+      />
+      <Tabs.Screen
+        name="wishlist"
+        options={{
+          title: 'Wishlist',
+          tabBarIcon: ({ color, size }) => <Heart color={color} size={size ?? 22} />,
+        }}
+      />
+    </Tabs>
+  );
 }
 
-const styles = StyleSheet.create({ header: { backgroundColor: '#F4F2EE', borderBottomWidth: 1, borderBottomColor: '#E5E2DC', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }, logo: { color: '#1A1A1A', fontSize: 16, letterSpacing: 2.4, fontWeight: '800', flexShrink: 1 }, ampersand: { color: '#737373' }, plus: { width: 38, height: 38, borderRadius: 19, backgroundColor: '#1A1A1A', alignItems: 'center', justifyContent: 'center', marginLeft: 12 }, tabBar: { backgroundColor: '#FFFFFF', borderTopColor: '#E5E2DC', borderTopWidth: 1, height: 78, paddingTop: 8, paddingBottom: 10, paddingHorizontal: 8 }, tabLabel: { fontSize: 10, fontWeight: '700', letterSpacing: 0.5 }, tabItem: { gap: 3, borderRadius: 999, marginHorizontal: 4, marginVertical: 5 }, });
+const styles = StyleSheet.create({
+  tabBar: {
+    backgroundColor: '#FFFFFF',
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(229, 229, 229, 0.8)',
+    height: 64,
+    paddingBottom: 8,
+    paddingTop: 6,
+    elevation: 0,
+    shadowOpacity: 0,
+  },
+  tabLabel: {
+    fontSize: 11,
+    fontWeight: '600',
+    letterSpacing: 0.3,
+  },
+  tabItem: {
+    paddingVertical: 4,
+  },
+});
