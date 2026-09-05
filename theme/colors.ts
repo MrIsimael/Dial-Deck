@@ -1,32 +1,34 @@
 import { Platform } from 'react-native';
 import { Color } from 'expo-router';
 
-const WARM_INK = '#1C1408';
-const WARM_PEACH = '#D97706';
-const WARM_PEACH_SOFT = '#FEF3C7';
-const WARM_PEACH_CREAM = '#FFF7ED';
-const WARM_PEACH_INK = '#9A3412';
-const WARM_PEACH_TINT = '#F97316';
+const WARM_INK = '#1A1510';
+const CHARCOAL_INK = '#0F0B07';
+const CHARCOAL_DEEP = '#050301';
+const WARM_PEACH = '#FF8A3D';
+const WARM_PEACH_SOFT = '#FFE9D6';
+const WARM_PEACH_CREAM = '#FFF4EB';
+const WARM_PEACH_INK = '#C44A12';
+const WARM_PEACH_TINT = '#FF7A28';
 
 const WARM_GREY_100 = '#FDFBF7';
-const WARM_GREY_200 = '#F7F3EC';
-const WARM_GREY_300 = '#F0EAE0';
-const WARM_GREY_400 = '#E6DFD2';
-const WARM_GREY_500 = '#7A7163';
-const WARM_GREY_600 = '#4C463C';
-const WARM_GREY_700 = '#2A251D';
+const WARM_GREY_200 = '#F7F0E6';
+const WARM_GREY_300 = '#EDE5D7';
+const WARM_GREY_400 = '#D9CDB8';
+const WARM_GREY_500 = '#8B7F6C';
+const WARM_GREY_600 = '#524A3E';
+const WARM_GREY_700 = '#2A241C';
 
-const WARM_VIOLET_BG = '#FAF5FF';
-const WARM_VIOLET_TEXT = '#6B21A8';
-const WARM_VIOLET_DOT = '#9333EA';
+const WARM_VIOLET_BG = '#F3EAFF';
+const WARM_VIOLET_TEXT = '#5B1FB0';
+const WARM_VIOLET_DOT = '#8A2BE2';
 
-const WARM_ROSE_BG = '#FFF1F2';
-const WARM_ROSE_TEXT = '#9F1239';
-const WARM_ROSE_DOT = '#F43F5E';
+const WARM_ROSE_BG = '#FFE9ED';
+const WARM_ROSE_TEXT = '#9B1A38';
+const WARM_ROSE_DOT = '#F54768';
 
-const WARM_MINT_BG = '#F0FDF4';
-const WARM_MINT_TEXT = '#166534';
-const WARM_MINT_DOT = '#22C55E';
+const WARM_MINT_BG = '#E7FBEF';
+const WARM_MINT_TEXT = '#136B38';
+const WARM_MINT_DOT = '#25C26A';
 
 const WARM_AMBER_BG = WARM_PEACH_CREAM;
 const WARM_AMBER_TEXT = WARM_PEACH_INK;
@@ -93,7 +95,7 @@ export const colors = {
   textPrimary: Platform.select({
     ios: Color.ios.label,
     android: Color.android.dynamic.onSurface,
-    default: WARM_INK,
+    default: CHARCOAL_INK,
   })!,
   textSecondary: Platform.select({
     ios: Color.ios.secondaryLabel,
@@ -128,8 +130,13 @@ export const colors = {
   surfaceCanvas: Platform.select({
     ios: Color.ios.systemGroupedBackground,
     android: Color.android.dynamic.surfaceDim,
-    default: WARM_GREY_200,
+    default: '#F5EEE1',
   })!,
+
+  chromeInk: CHARCOAL_DEEP,
+  chromeSurface: CHARCOAL_INK,
+  chromeText: '#FFFBF2',
+  chromeTextDim: '#B8AD9B',
 
   systemBlue: Platform.select({
     ios: Color.ios.systemBlue,
@@ -154,7 +161,7 @@ export const colors = {
 };
 
 export const accent = {
-  ink: WARM_INK,
+  ink: CHARCOAL_INK,
   peach: WARM_PEACH,
   peachSoft: WARM_PEACH_SOFT,
   peachCream: WARM_PEACH_CREAM,

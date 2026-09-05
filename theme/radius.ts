@@ -1,9 +1,9 @@
 export const radius = {
-  sm: 8,
-  md: 14,
-  lg: 20,
-  xl: 28,
+  sm: 12,
+  md: 18,
+  lg: 26,
+  xl: 34,
   pill: 999,
 } as const;
 
-export type RadiusKey = keyof typeof radius;
+export type RadiusScale = keyof typeof radius;

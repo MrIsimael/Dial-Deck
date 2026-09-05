@@ -1,7 +1,7 @@
 import { Tabs } from 'expo-router';
 import { Image } from 'expo-image';
-import { StyleSheet, View, ColorValue } from 'react-native';
-import { colors } from '../../theme/colors';
+import { StyleSheet, View, type ColorValue } from 'react-native';
+import { accent, colors, radius, shadows, spacing } from '../../theme';
 
 const blurhash =
   '|rF?hV%2WCj[ayj[a|j[az_NaeWBj@ayfRayfQfQM{M|azj[azf6fQfQfQIpWXofj[ayj[j[fQayWCoeoeaya}j[ayfQa{oLj?j[WVj[ayayj[fQoff7azayj[ayj[j[ayofayayayj[fQj[ayayj[ayfjj[j[ayjuayj[';
@@ -25,8 +25,8 @@ export default function TabsLayout() {
     <Tabs
       screenOptions={{
         headerShown: false,
-        tabBarActiveTintColor: colors.label,
-        tabBarInactiveTintColor: colors.tertiaryLabel,
+        tabBarActiveTintColor: accent.peach as ColorValue,
+        tabBarInactiveTintColor: colors.chromeTextDim as ColorValue,
         tabBarStyle: styles.tabBar,
         tabBarLabelStyle: styles.tabLabel,
         tabBarItemStyle: styles.tabItem,
@@ -37,9 +37,11 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="index"
         options={{
-          title: 'My Vault',
-          tabBarIcon: ({ color, size }) => (
-            <TabIcon sfSymbol="lock.shield.fill" color={color} size={size} />
+          title: 'Vault',
+          tabBarIcon: ({ color, size, focused }) => (
+            <View style={[styles.iconShelf, focused && styles.iconShelfActive]}>
+              <TabIcon sfSymbol="lock.shield.fill" color={color} size={size} />
+            </View>
           ),
         }}
       />
@@ -47,8 +49,10 @@ export default function TabsLayout() {
         name="wishlist"
         options={{
           title: 'Wishlist',
-          tabBarIcon: ({ color, size }) => (
-            <TabIcon sfSymbol="heart.fill" color={color} size={size} />
+          tabBarIcon: ({ color, size, focused }) => (
+            <View style={[styles.iconShelf, focused && styles.iconShelfActive]}>
+              <TabIcon sfSymbol="heart.fill" color={color} size={size} />
+            </View>
           ),
         }}
       />
@@ -58,20 +62,35 @@ export default function TabsLayout() {
 
 const styles = StyleSheet.create({
   tabBar: {
-    backgroundColor: colors.systemBackground,
-    borderTopWidth: 0.5,
-    borderTopColor: colors.separator,
-    height: 64,
-    paddingBottom: 8,
-    paddingTop: 6,
-    boxShadow: '0 -1px 3px rgba(0, 0, 0, 0.04)',
+    backgroundColor: colors.chromeSurface as ColorValue,
+    borderTopWidth: 0,
+    height: 78,
+    paddingBottom: spacing.md,
+    paddingTop: spacing.sm,
+    borderTopLeftRadius: radius.xl,
+    borderTopRightRadius: radius.xl,
+    boxShadow: shadows.chrome,
+    overflow: 'visible',
+    position: 'absolute',
   },
   tabLabel: {
     fontSize: 11,
-    fontWeight: '600',
-    letterSpacing: 0.3,
+    fontWeight: '900',
+    letterSpacing: 0.6,
+    marginTop: 4,
   },
   tabItem: {
-    paddingVertical: 4,
+    paddingVertical: 2,
+  },
+  iconShelf: {
+    padding: spacing.xs,
+    borderRadius: radius.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderCurve: 'continuous',
+  },
+  iconShelfActive: {
+    backgroundColor: 'rgba(255, 138, 61, 0.14)',
+    transform: [{ scale: 1.08 }],
   },
 });
