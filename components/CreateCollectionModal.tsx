@@ -11,6 +11,7 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { colors, accent } from '../theme/colors';
 
 export const COLOR_PRESETS = [
   { label: 'Onyx', value: '#171717' },
@@ -88,7 +89,7 @@ export function CreateCollectionModal({
               hitSlop={8}
               style={styles.closeButton}
             >
-              <X size={18} color="#737373" />
+              <X size={18} color={colors.secondaryLabel} />
             </Pressable>
           </View>
 
@@ -98,7 +99,7 @@ export function CreateCollectionModal({
               value={name}
               onChangeText={setName}
               placeholder="e.g. Casio G-Shocks"
-              placeholderTextColor="#A3A3A3"
+              placeholderTextColor={colors.tertiaryLabel}
               style={styles.input}
               autoFocus
             />
@@ -110,7 +111,7 @@ export function CreateCollectionModal({
               value={description}
               onChangeText={setDescription}
               placeholder="e.g. Octagonal modern classics, stealth and metal variants"
-              placeholderTextColor="#A3A3A3"
+              placeholderTextColor={colors.tertiaryLabel}
               style={styles.input}
             />
           </View>
@@ -165,15 +166,12 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
   },
   sheet: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.systemBackground,
     borderTopLeftRadius: 28,
     borderTopRightRadius: 28,
+    borderCurve: 'continuous',
     padding: 22,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: -3 },
-    shadowOpacity: 0.1,
-    shadowRadius: 10,
-    elevation: 8,
+    boxShadow: '0px -3px 10px rgba(0, 0, 0, 0.1)',
   },
   handleContainer: {
     alignItems: 'center',
@@ -183,7 +181,8 @@ const styles = StyleSheet.create({
     width: 38,
     height: 4,
     borderRadius: 2,
-    backgroundColor: '#D4D4D4',
+    borderCurve: 'continuous',
+    backgroundColor: colors.separator,
   },
   header: {
     flexDirection: 'row',
@@ -196,12 +195,12 @@ const styles = StyleSheet.create({
     minWidth: 0,
   },
   title: {
-    color: '#171717',
+    color: colors.label,
     fontSize: 20,
     fontWeight: '800',
   },
   subtitle: {
-    color: '#737373',
+    color: colors.secondaryLabel,
     fontSize: 12,
     marginTop: 3,
   },
@@ -209,7 +208,8 @@ const styles = StyleSheet.create({
     width: 32,
     height: 32,
     borderRadius: 16,
-    backgroundColor: '#F4F2EE',
+    borderCurve: 'continuous',
+    backgroundColor: colors.secondarySystemBackground,
     alignItems: 'center',
     justifyContent: 'center',
     marginLeft: 12,
@@ -218,16 +218,17 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   label: {
-    color: '#737373',
+    color: colors.secondaryLabel,
     fontSize: 10,
     letterSpacing: 1.2,
     fontWeight: '800',
     marginBottom: 8,
   },
   input: {
-    backgroundColor: '#F4F2EE',
+    backgroundColor: colors.secondarySystemBackground,
     borderRadius: 12,
-    color: '#171717',
+    borderCurve: 'continuous',
+    color: colors.label,
     paddingHorizontal: 15,
     paddingVertical: 12,
     fontSize: 14,
@@ -242,17 +243,19 @@ const styles = StyleSheet.create({
     width: 34,
     height: 34,
     borderRadius: 17,
+    borderCurve: 'continuous',
     alignItems: 'center',
     justifyContent: 'center',
   },
   colorCircleSelected: {
     transform: [{ scale: 1.1 }],
     borderWidth: 2,
-    borderColor: '#E5E2DC',
+    borderColor: colors.systemFill,
   },
   submitButton: {
-    backgroundColor: '#171717',
+    backgroundColor: colors.label,
     borderRadius: 999,
+    borderCurve: 'continuous',
     paddingVertical: 14,
     alignItems: 'center',
     marginTop: 8,
@@ -261,7 +264,7 @@ const styles = StyleSheet.create({
     opacity: 0.45,
   },
   submitButtonText: {
-    color: '#FFFFFF',
+    color: colors.systemBackground,
     fontSize: 11,
     fontWeight: '800',
     letterSpacing: 0.8,

@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { Image as ExpoImage } from 'expo-image';
 import {
   Archive,
   ArrowDownUp,
-  ArrowRight,
   Battery,
   Check,
   ChevronDown,
@@ -27,15 +27,18 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CreateCollectionModal } from '../../components/CreateCollectionModal';
 import { useWatchContext } from '../../context/WatchContext';
 import { Watch } from '../../lib/db';
+import { colors, battery as batteryColors } from '../../theme/colors';
 
 const SORT_OPTIONS = ['Recently Added', 'Battery Status', 'Most Worn', 'Brand A-Z'] as const;
 type SortOption = (typeof SORT_OPTIONS)[number];
 
 const dayMs = 24 * 60 * 60 * 1000;
+
+const blurhash =
+  '|rF?hV%2WCj[ayj[a|j[az_NaeWBj@ayfRayfQfQM{M|azj[azf6fQfQfQIpWXofj[ayj[j[fQayWCoeoeaya}j[ayfQa{oLj?j[WVj[ayayj[fQoff7azayj[ayj[j[ayofayayayj[fQj[ayayj[ayfjj[j[ayjuayj[';
 
 function batteryMonthsLeft(watch: Watch): number | null {
   const lastChange = watch.last_battery_change || (watch as any).lastBatteryChange;
@@ -63,26 +66,30 @@ function WatchCard({
   const isMechanical = movement === 'automatic' || movement === 'manual';
   const showBattery = !isMechanical;
 
-  let badgeStyle = styles.batteryGood;
-  let badgeTextStyle = styles.batteryGoodText;
-  let badgeIconColor = '#047857';
+  let badgeBg = batteryColors.goodBg;
+  let badgeBorder = batteryColors.goodBorder;
+  let badgeTextColor = batteryColors.goodText;
+  let badgeIconColor = batteryColors.goodText;
   let badgeText = 'BATTERY';
 
   if (monthsLeft !== null) {
     if (monthsLeft > 6) {
-      badgeStyle = styles.batteryGood;
-      badgeTextStyle = styles.batteryGoodText;
-      badgeIconColor = '#047857';
+      badgeBg = batteryColors.goodBg;
+      badgeBorder = batteryColors.goodBorder;
+      badgeTextColor = batteryColors.goodText;
+      badgeIconColor = batteryColors.goodText;
       badgeText = `${monthsLeft} MO`;
     } else if (monthsLeft > 2) {
-      badgeStyle = styles.batteryWarning;
-      badgeTextStyle = styles.batteryWarningText;
-      badgeIconColor = '#B45309';
+      badgeBg = batteryColors.warningBg;
+      badgeBorder = batteryColors.warningBorder;
+      badgeTextColor = batteryColors.warningText;
+      badgeIconColor = batteryColors.warningText;
       badgeText = `${monthsLeft} MO`;
     } else {
-      badgeStyle = styles.batteryDanger;
-      badgeTextStyle = styles.batteryDangerText;
-      badgeIconColor = '#BE123C';
+      badgeBg = batteryColors.dangerBg;
+      badgeBorder = batteryColors.dangerBorder;
+      badgeTextColor = batteryColors.dangerText;
+      badgeIconColor = batteryColors.dangerText;
       badgeText = monthsLeft <= 0 ? 'REPLACE' : `${monthsLeft} MO`;
     }
   }
@@ -93,14 +100,20 @@ function WatchCard({
     <Pressable
       accessibilityLabel={`Open ${watch.brand} ${watch.model_name}`}
       onPress={onPress}
-      style={styles.card}
+      style={({ pressed }) => [styles.card, pressed && styles.cardPressed]}
     >
       <View style={styles.imageWrap}>
         {watch.image_uri ? (
-          <Image source={{ uri: watch.image_uri }} style={styles.image} />
+          <ExpoImage
+            source={{ uri: watch.image_uri }}
+            style={styles.image}
+            contentFit="cover"
+            placeholder={blurhash}
+            transition={200}
+          />
         ) : (
           <View style={styles.placeholder}>
-            <Archive size={28} color="#A3A3A3" />
+            <Archive size={28} color={colors.tertiaryLabel} />
             <Text numberOfLines={1} style={styles.placeholderText}>
               NO PHOTO
             </Text>
@@ -109,7 +122,7 @@ function WatchCard({
 
         {watch.colorway ? (
           <View style={styles.colorwayBadge}>
-            <Palette size={10} color="#171717" />
+            <Palette size={10} color={colors.label} />
             <Text numberOfLines={1} style={styles.colorwayBadgeText}>
               {watch.colorway}
             </Text>
@@ -117,9 +130,9 @@ function WatchCard({
         ) : null}
 
         {showBattery && (
-          <View style={[styles.batteryBadge, badgeStyle]}>
+          <View style={[styles.batteryBadge, { backgroundColor: badgeBg, borderColor: badgeBorder }]}>
             <Battery size={12} color={badgeIconColor} />
-            <Text numberOfLines={1} style={[styles.batteryBadgeText, badgeTextStyle]}>
+            <Text numberOfLines={1} style={[styles.batteryBadgeText, { color: badgeTextColor }]}>
               {badgeText}
             </Text>
           </View>
@@ -130,10 +143,10 @@ function WatchCard({
           <Text numberOfLines={1} style={styles.brand}>
             {watch.brand.toUpperCase()}
           </Text>
-          <Text numberOfLines={2} style={styles.model}>
+          <Text numberOfLines={2} style={styles.model} selectable>
             {watch.model_name}
           </Text>
-          <Text numberOfLines={1} style={styles.reference}>
+          <Text numberOfLines={1} style={styles.reference} selectable>
             {watch.reference_number || 'Reference pending'}
           </Text>
 
@@ -171,7 +184,6 @@ export default function VaultRoute() {
   const router = useRouter();
   const params = useLocalSearchParams<{ category?: string }>();
   const { width } = useWindowDimensions();
-  const insets = useSafeAreaInsets();
   const horizontalPadding = Math.max(16, Math.min(28, width * 0.055));
   const numColumns = width >= 768 ? 3 : 2;
 
@@ -335,6 +347,10 @@ export default function VaultRoute() {
     async (id: string) => {
       setJustWornId(id);
       try {
+        try {
+          const Haptics = require('expo-haptics');
+          Haptics.impactAsync?.(Haptics.ImpactFeedbackStyle?.Light);
+        } catch {}
         await logWearToday(id);
       } catch (err) {
         console.error('Failed to log wear today:', err);
@@ -353,9 +369,10 @@ export default function VaultRoute() {
         data={filteredWatches}
         numColumns={numColumns}
         keyExtractor={(item) => item.id}
+        contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={[
           styles.listContent,
-          { paddingTop: insets.top + 16, paddingHorizontal: horizontalPadding },
+          { paddingHorizontal: horizontalPadding },
         ]}
         columnWrapperStyle={styles.column}
         renderItem={({ item }) => (
@@ -367,19 +384,17 @@ export default function VaultRoute() {
           />
         )}
         ListHeaderComponent={
-          <>
-            <View className="flex-row items-center justify-between mb-5" style={styles.greeting}>
-              <View className="flex-1 min-w-0" style={styles.greetingCopy}>
+          <View style={{ paddingTop: 16, marginBottom: 4 }}>
+            <View style={styles.greeting}>
+              <View style={styles.greetingCopy}>
                 <Text
                   numberOfLines={1}
-                  className="text-xs uppercase tracking-wider text-neutral-400 font-bold"
                   style={styles.caption}
                 >
                   WELCOME BACK
                 </Text>
                 <Text
                   numberOfLines={1}
-                  className="text-2xl font-bold text-neutral-900 mt-1"
                   style={styles.heading}
                 >
                   My Collection
@@ -387,7 +402,6 @@ export default function VaultRoute() {
               </View>
               <Pressable
                 accessibilityLabel="Add watch"
-                className="bg-neutral-900 w-10 h-10 rounded-full items-center justify-center ml-4"
                 style={styles.addButton}
                 onPress={() => router.push('/add-watch')}
               >
@@ -396,12 +410,12 @@ export default function VaultRoute() {
             </View>
 
             <View style={styles.searchBar}>
-              <Search size={16} color="#737373" />
+              <Search size={16} color={colors.secondaryLabel} />
               <TextInput
                 value={searchQuery}
                 onChangeText={setSearchQuery}
                 placeholder="Search brand, model, reference, colorway..."
-                placeholderTextColor="#A3A3A3"
+                placeholderTextColor={colors.tertiaryLabel}
                 style={styles.searchInput}
                 autoCorrect={false}
                 clearButtonMode="while-editing"
@@ -413,7 +427,7 @@ export default function VaultRoute() {
                   hitSlop={8}
                   style={styles.clearSearchButton}
                 >
-                  <X size={15} color="#737373" />
+                  <X size={15} color={colors.secondaryLabel} />
                 </Pressable>
               )}
             </View>
@@ -467,17 +481,17 @@ export default function VaultRoute() {
                         : null,
                     ]}
                   >
-                    <Folder size={18} color={activeCollection.color || '#171717'} />
+                    <Folder size={18} color={activeCollection.color || colors.label} />
                   </View>
                   <View style={styles.subCollectionCopy}>
                     <Text numberOfLines={1} style={styles.subCollectionEyebrow}>
                       COLLECTION FOLDER
                     </Text>
-                    <Text numberOfLines={1} style={styles.subCollectionTitle}>
+                    <Text numberOfLines={1} style={styles.subCollectionTitle} selectable>
                       {activeCollection.name}
                     </Text>
                     {activeCollection.description ? (
-                      <Text numberOfLines={2} style={styles.subCollectionDesc}>
+                      <Text numberOfLines={2} style={styles.subCollectionDesc} selectable>
                         {activeCollection.description}
                       </Text>
                     ) : null}
@@ -500,45 +514,29 @@ export default function VaultRoute() {
                 style={styles.sortTrigger}
                 onPress={() => setSortModalVisible(true)}
               >
-                <ArrowDownUp size={12} color="#525252" />
+                <ArrowDownUp size={12} color={colors.secondaryLabel} />
                 <Text style={styles.sortTriggerText}>{sortOption}</Text>
-                <ChevronDown size={12} color="#525252" />
+                <ChevronDown size={12} color={colors.secondaryLabel} />
               </Pressable>
             </View>
-          </>
+          </View>
         }
         ListEmptyComponent={
           ownedWatches.length === 0 ? (
-            <View
-              className="border border-dashed border-neutral-300 rounded-2xl bg-neutral-50/50 p-8 items-center justify-center my-4"
-              style={styles.empty}
-            >
-              <Archive size={32} color="#a3a3a3" />
-              <Text
-                numberOfLines={1}
-                className="text-neutral-900 text-lg font-bold mt-3"
-                style={styles.emptyTitle}
-              >
+            <View style={styles.empty}>
+              <Archive size={32} color={colors.tertiaryLabel} />
+              <Text numberOfLines={1} style={styles.emptyTitle}>
                 Your collection is waiting
               </Text>
-              <Text
-                numberOfLines={2}
-                className="text-neutral-500 text-xs mt-1.5 text-center"
-                style={styles.emptyText}
-              >
+              <Text numberOfLines={2} style={styles.emptyText}>
                 Add an owned watch to start your vault.
               </Text>
               <Pressable
                 accessibilityLabel="Add your first watch"
-                className="bg-neutral-900 rounded-full px-5 py-2.5 mt-4 items-center justify-center"
                 style={styles.emptyAction}
                 onPress={() => router.push('/add-watch')}
               >
-                <Text
-                  numberOfLines={1}
-                  className="text-white text-xs font-bold tracking-wide"
-                  style={styles.emptyActionText}
-                >
+                <Text numberOfLines={1} style={styles.emptyActionText}>
                   Add Your First Watch
                 </Text>
               </Pressable>
@@ -546,7 +544,7 @@ export default function VaultRoute() {
           ) : (
             <View style={styles.noResults}>
               <View style={styles.noResultsIconCircle}>
-                <Search size={26} color="#A3A3A3" />
+                <Search size={26} color={colors.tertiaryLabel} />
               </View>
               <Text numberOfLines={1} style={styles.noResultsTitle}>
                 No watches match your search
@@ -565,7 +563,7 @@ export default function VaultRoute() {
                   setSortOption('Recently Added');
                 }}
               >
-                <RotateCcw size={14} color="#171717" />
+                <RotateCcw size={14} color={colors.label} />
                 <Text style={styles.resetButtonText}>Reset Filters</Text>
               </Pressable>
             </View>
@@ -589,7 +587,7 @@ export default function VaultRoute() {
                 onPress={() => setSortModalVisible(false)}
                 hitSlop={8}
               >
-                <X size={20} color="#737373" />
+                <X size={20} color={colors.secondaryLabel} />
               </Pressable>
             </View>
             <View style={styles.modalOptions}>
@@ -612,7 +610,7 @@ export default function VaultRoute() {
                     >
                       {option}
                     </Text>
-                    {isSelected && <Check size={18} color="#171717" />}
+                    {isSelected && <Check size={18} color={colors.label} />}
                   </Pressable>
                 );
               })}
@@ -634,8 +632,8 @@ export default function VaultRoute() {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: '#F4F2EE' },
-  listContent: { padding: 20, paddingBottom: 40 },
+  screen: { flex: 1, backgroundColor: colors.groupedBackground },
+  listContent: { paddingBottom: 40 },
   greeting: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -644,14 +642,14 @@ const styles = StyleSheet.create({
   },
   greetingCopy: { flex: 1, minWidth: 0 },
   caption: {
-    color: '#a3a3a3',
+    color: colors.tertiaryLabel,
     fontSize: 11,
     letterSpacing: 1.5,
     fontWeight: '700',
     textTransform: 'uppercase',
   },
   heading: {
-    color: '#171717',
+    color: colors.label,
     fontSize: 24,
     fontWeight: '700',
     marginTop: 4,
@@ -660,70 +658,29 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: '#171717',
+    backgroundColor: colors.label,
     alignItems: 'center',
     justifyContent: 'center',
     marginLeft: 16,
-  },
-  healthCard: {
-    backgroundColor: 'rgba(254, 243, 199, 0.6)',
-    borderWidth: 1,
-    borderColor: 'rgba(253, 230, 138, 0.6)',
-    borderRadius: 16,
-    padding: 16,
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 16,
-  },
-  healthIcon: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: 'rgba(253, 230, 138, 0.5)',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 12,
-  },
-  healthCopy: { flex: 1, minWidth: 0 },
-  healthLabel: {
-    color: '#78350F',
-    fontSize: 10,
-    letterSpacing: 1.2,
-    fontWeight: '800',
-  },
-  healthText: {
-    color: '#78350F',
-    fontSize: 13,
-    fontWeight: '600',
-    marginTop: 3,
-  },
-  detailsButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    marginLeft: 8,
-  },
-  detailsText: {
-    color: '#78350F',
-    fontSize: 10,
-    fontWeight: '800',
-    letterSpacing: 0.5,
+    borderCurve: 'continuous',
+    boxShadow: '0 2px 6px rgba(0, 0, 0, 0.12)',
   },
   searchBar: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.systemBackground,
     borderWidth: 1,
-    borderColor: '#E8E5E0',
+    borderColor: colors.separator,
     borderRadius: 14,
     paddingHorizontal: 12,
     height: 44,
     marginBottom: 16,
+    borderCurve: 'continuous',
   },
   searchInput: {
     flex: 1,
     fontSize: 13,
-    color: '#171717',
+    color: colors.label,
     paddingVertical: 8,
     paddingHorizontal: 8,
   },
@@ -732,38 +689,42 @@ const styles = StyleSheet.create({
   },
   filters: { gap: 8, paddingBottom: 14 },
   pill: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.systemBackground,
     borderWidth: 1,
-    borderColor: '#E5E2DC',
+    borderColor: colors.systemFill,
     paddingHorizontal: 15,
     paddingVertical: 9,
     borderRadius: 999,
+    borderCurve: 'continuous',
   },
-  pillActive: { backgroundColor: '#1A1A1A', borderColor: '#1A1A1A' },
-  pillText: { color: '#737373', fontSize: 12, fontWeight: '600' },
-  pillTextActive: { color: '#FFFFFF' },
+  pillActive: { backgroundColor: colors.label, borderColor: colors.label },
+  pillText: { color: colors.secondaryLabel, fontSize: 12, fontWeight: '600' },
+  pillTextActive: { color: colors.systemBackground },
   newCollectionPill: {
-    backgroundColor: '#EFECE6',
+    backgroundColor: colors.secondarySystemFill,
     borderWidth: 1,
-    borderColor: '#DFDBD4',
+    borderColor: colors.systemFill,
     paddingHorizontal: 15,
     paddingVertical: 9,
     borderRadius: 999,
+    borderCurve: 'continuous',
     alignItems: 'center',
     justifyContent: 'center',
   },
   newCollectionPillText: {
-    color: '#171717',
+    color: colors.label,
     fontSize: 12,
     fontWeight: '700',
   },
   subCollectionCard: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.systemBackground,
     borderWidth: 1,
-    borderColor: '#E8E5E0',
+    borderColor: colors.separator,
     borderRadius: 18,
     padding: 16,
     marginBottom: 16,
+    borderCurve: 'continuous',
+    boxShadow: '0 1px 2px rgba(0, 0, 0, 0.03)',
   },
   subCollectionTop: {
     flexDirection: 'row',
@@ -774,35 +735,36 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: '#F4F2EE',
+    backgroundColor: colors.secondarySystemBackground,
     alignItems: 'center',
     justifyContent: 'center',
+    borderCurve: 'continuous',
   },
   subCollectionCopy: {
     flex: 1,
     minWidth: 0,
   },
   subCollectionEyebrow: {
-    color: '#737373',
+    color: colors.secondaryLabel,
     fontSize: 9,
     letterSpacing: 1.4,
     fontWeight: '800',
   },
   subCollectionTitle: {
-    color: '#171717',
+    color: colors.label,
     fontSize: 17,
     fontWeight: '800',
     marginTop: 2,
   },
   subCollectionDesc: {
-    color: '#737373',
+    color: colors.secondaryLabel,
     fontSize: 12,
     marginTop: 4,
     lineHeight: 16,
   },
   subCollectionFooter: {
-    borderTopWidth: 1,
-    borderTopColor: '#F4F2EE',
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.secondarySystemBackground,
     marginTop: 12,
     paddingTop: 10,
     flexDirection: 'row',
@@ -810,7 +772,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   subCollectionCount: {
-    color: '#737373',
+    color: colors.secondaryLabel,
     fontSize: 11,
     fontWeight: '700',
     letterSpacing: 0.4,
@@ -822,7 +784,7 @@ const styles = StyleSheet.create({
     marginBottom: 14,
   },
   resultsCount: {
-    color: '#737373',
+    color: colors.secondaryLabel,
     fontSize: 12,
     fontWeight: '600',
   },
@@ -830,15 +792,16 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.systemBackground,
     borderWidth: 1,
-    borderColor: '#E8E5E0',
+    borderColor: colors.separator,
     borderRadius: 999,
     paddingHorizontal: 11,
     paddingVertical: 6,
+    borderCurve: 'continuous',
   },
   sortTriggerText: {
-    color: '#171717',
+    color: colors.label,
     fontSize: 11,
     fontWeight: '600',
   },
@@ -846,21 +809,27 @@ const styles = StyleSheet.create({
   card: {
     flex: 1,
     minWidth: 0,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.systemBackground,
     borderWidth: 1,
-    borderColor: '#E8E5E0',
+    borderColor: colors.separator,
     borderRadius: 18,
     overflow: 'hidden',
+    borderCurve: 'continuous',
+    boxShadow: '0 1px 3px rgba(0, 0, 0, 0.04)',
+  },
+  cardPressed: {
+    opacity: 0.92,
+    backgroundColor: colors.tertiarySystemBackground,
   },
   imageWrap: {
     width: '100%',
     aspectRatio: 1,
-    backgroundColor: '#F0EEEA',
+    backgroundColor: colors.secondarySystemFill,
     position: 'relative',
   },
-  image: { width: '100%', height: '100%', resizeMode: 'cover' },
+  image: { width: '100%', height: '100%' },
   placeholder: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 6 },
-  placeholderText: { color: '#A3A3A3', fontSize: 8, letterSpacing: 0.8 },
+  placeholderText: { color: colors.tertiaryLabel, fontSize: 8, letterSpacing: 0.8 },
   colorwayBadge: {
     position: 'absolute',
     top: 8,
@@ -868,21 +837,18 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     backgroundColor: 'rgba(255, 255, 255, 0.92)',
     borderWidth: 1,
-    borderColor: '#E5E2DC',
+    borderColor: colors.systemFill,
     paddingHorizontal: 7,
     paddingVertical: 3.5,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
     maxWidth: '65%',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.08,
-    shadowRadius: 3,
-    elevation: 2,
+    borderCurve: 'continuous',
+    boxShadow: '0 1px 2px rgba(0, 0, 0, 0.05)',
   },
   colorwayBadgeText: {
-    color: '#171717',
+    color: colors.label,
     fontSize: 8,
     fontWeight: '800',
     letterSpacing: 0.2,
@@ -894,125 +860,129 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     paddingHorizontal: 7,
     paddingVertical: 4,
+    borderWidth: 1,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 3,
     maxWidth: '75%',
+    borderCurve: 'continuous',
   },
   batteryBadgeText: {
     fontSize: 8,
     fontWeight: '800',
   },
-  batteryGood: { backgroundColor: '#D1FAE5', borderWidth: 1, borderColor: '#A7F3D0' },
-  batteryGoodText: { color: '#047857' },
-  batteryWarning: { backgroundColor: '#FEF3C7', borderWidth: 1, borderColor: '#FDE68A' },
-  batteryWarningText: { color: '#B45309' },
-  batteryDanger: { backgroundColor: '#FFE4E6', borderWidth: 1, borderColor: '#FECDD3' },
-  batteryDangerText: { color: '#BE123C' },
   cardFooter: { padding: 12, flexDirection: 'row', alignItems: 'flex-end', minHeight: 118 },
   cardCopy: { flex: 1, minWidth: 0 },
-  brand: { color: '#737373', fontSize: 9, letterSpacing: 1.1, fontWeight: '800' },
-  model: { color: '#1A1A1A', fontSize: 15, lineHeight: 19, fontWeight: '700', marginTop: 4 },
-  reference: { color: '#A3A3A3', fontSize: 10, marginTop: 4 },
+  brand: { color: colors.secondaryLabel, fontSize: 9, letterSpacing: 1.1, fontWeight: '800' },
+  model: { color: colors.label, fontSize: 15, lineHeight: 19, fontWeight: '700', marginTop: 4 },
+  reference: { color: colors.tertiaryLabel, fontSize: 10, marginTop: 4 },
   colorwayPill: {
     alignSelf: 'flex-start',
-    backgroundColor: '#F4F2EE',
+    backgroundColor: colors.secondarySystemBackground,
     borderRadius: 6,
     paddingHorizontal: 6,
     paddingVertical: 2,
     marginTop: 4,
+    borderCurve: 'continuous',
   },
   colorwayPillText: {
-    color: '#525252',
+    color: colors.secondaryLabel,
     fontSize: 9,
     fontWeight: '700',
   },
   wearCountText: {
-    color: '#737373',
+    color: colors.secondaryLabel,
     fontSize: 10,
     fontWeight: '600',
     marginTop: 6,
   },
   wearCountTextActive: {
-    color: '#059669',
+    color: colors.systemGreen,
     fontWeight: '700',
   },
   wearButton: {
     width: 32,
     height: 32,
     borderRadius: 16,
-    backgroundColor: '#1A1A1A',
+    backgroundColor: colors.label,
     alignItems: 'center',
     justifyContent: 'center',
     marginLeft: 8,
+    borderCurve: 'continuous',
+    boxShadow: '0 1px 2px rgba(0, 0, 0, 0.1)',
   },
   wearButtonSuccess: {
-    backgroundColor: '#059669',
+    backgroundColor: colors.systemGreen,
   },
   empty: {
     borderWidth: 1,
     borderStyle: 'dashed',
-    borderColor: '#d4d4d4',
+    borderColor: colors.systemFill,
     borderRadius: 16,
-    backgroundColor: 'rgba(250, 250, 250, 0.5)',
+    backgroundColor: 'rgba(255, 255, 255, 0.5)',
     padding: 32,
     alignItems: 'center',
     justifyContent: 'center',
     marginVertical: 16,
+    borderCurve: 'continuous',
   },
   emptyTitle: {
-    color: '#171717',
+    color: colors.label,
     fontSize: 18,
     fontWeight: '700',
     marginTop: 14,
   },
   emptyText: {
-    color: '#737373',
+    color: colors.secondaryLabel,
     fontSize: 13,
     marginTop: 6,
     textAlign: 'center',
   },
   emptyAction: {
-    backgroundColor: '#171717',
+    backgroundColor: colors.label,
     borderRadius: 999,
     paddingHorizontal: 20,
     paddingVertical: 10,
     marginTop: 18,
     alignItems: 'center',
     justifyContent: 'center',
+    borderCurve: 'continuous',
+    boxShadow: '0 2px 5px rgba(0, 0, 0, 0.12)',
   },
   emptyActionText: {
-    color: '#FFFFFF',
+    color: colors.systemBackground,
     fontSize: 12,
     fontWeight: '700',
     letterSpacing: 0.3,
   },
   noResults: {
     borderWidth: 1,
-    borderColor: '#E8E5E0',
+    borderColor: colors.separator,
     borderRadius: 16,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.systemBackground,
     padding: 32,
     alignItems: 'center',
     justifyContent: 'center',
     marginVertical: 16,
+    borderCurve: 'continuous',
   },
   noResultsIconCircle: {
     width: 52,
     height: 52,
     borderRadius: 26,
-    backgroundColor: '#F5F4F0',
+    backgroundColor: colors.secondarySystemBackground,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 12,
+    borderCurve: 'continuous',
   },
   noResultsTitle: {
-    color: '#171717',
+    color: colors.label,
     fontSize: 16,
     fontWeight: '700',
   },
   noResultsText: {
-    color: '#737373',
+    color: colors.secondaryLabel,
     fontSize: 12,
     marginTop: 6,
     textAlign: 'center',
@@ -1022,16 +992,17 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: '#F4F2EE',
+    backgroundColor: colors.secondarySystemBackground,
     borderWidth: 1,
-    borderColor: '#E5E2DC',
+    borderColor: colors.systemFill,
     borderRadius: 999,
     paddingHorizontal: 16,
     paddingVertical: 9,
     marginTop: 16,
+    borderCurve: 'continuous',
   },
   resetButtonText: {
-    color: '#171717',
+    color: colors.label,
     fontSize: 12,
     fontWeight: '700',
   },
@@ -1041,11 +1012,12 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
   },
   modalSheet: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.systemBackground,
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
     padding: 22,
     paddingBottom: 36,
+    borderCurve: 'continuous',
   },
   modalHeader: {
     flexDirection: 'row',
@@ -1054,7 +1026,7 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   modalTitle: {
-    color: '#171717',
+    color: colors.label,
     fontSize: 18,
     fontWeight: '700',
   },
@@ -1068,18 +1040,19 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
     paddingHorizontal: 16,
     borderRadius: 14,
-    backgroundColor: '#F9F8F6',
+    backgroundColor: colors.tertiarySystemBackground,
+    borderCurve: 'continuous',
   },
   modalOptionItemActive: {
-    backgroundColor: '#EFECE6',
+    backgroundColor: colors.secondarySystemFill,
   },
   modalOptionText: {
-    color: '#525252',
+    color: colors.secondaryLabel,
     fontSize: 14,
     fontWeight: '600',
   },
   modalOptionTextActive: {
-    color: '#171717',
+    color: colors.label,
     fontWeight: '700',
   },
 });

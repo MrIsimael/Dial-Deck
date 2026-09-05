@@ -3,7 +3,6 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import {
   Alert,
   FlatList,
-  Image,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -12,6 +11,7 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Image as ExpoImage } from 'expo-image';
 import {
   Archive,
   ArrowLeft,
@@ -33,6 +33,7 @@ import {
 } from 'lucide-react-native';
 import { useWatchContext } from '../../context/WatchContext';
 import { Watch } from '../../lib/db';
+import { colors, battery } from '../../theme/colors';
 
 const dayMs = 24 * 60 * 60 * 1000;
 
@@ -93,13 +94,13 @@ function SpecCard({
   return (
     <View style={[styles.specCard, { width: cardWidth }]}>
       <View style={styles.specIconWrap}>
-        <Icon size={16} color="#737373" />
+        <Icon size={16} color={colors.secondaryLabel} />
       </View>
       <View style={styles.specBody}>
         <Text numberOfLines={1} style={styles.specLabel}>
           {label}
         </Text>
-        <Text numberOfLines={1} style={styles.specValue}>
+        <Text numberOfLines={1} style={styles.specValue} selectable>
           {value}
         </Text>
         {subtext ? (
@@ -117,7 +118,7 @@ export default function WatchDetailRoute() {
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
   const horizontalPadding = Math.max(16, Math.min(28, width * 0.055));
-  const topButtonInset = Math.max(16, insets.top + 8);
+  const topButtonInset = 16;
 
   const { id } = useLocalSearchParams<{ id: string }>();
   const {
@@ -145,7 +146,6 @@ export default function WatchDetailRoute() {
     return collections.find((c) => c.id === watch.collection_id) ?? null;
   }, [collections, watch?.collection_id]);
 
-// SAFELY PARSE MULTIPLE IMAGES (HANDLES ARRAY, JSON, AND COMMA-SEPARATED STRINGS)
 const images: string[] = useMemo(() => {
   if (!watch) return [];
 
@@ -163,14 +163,12 @@ const images: string[] = useMemo(() => {
         parsed = result.split(',').map((s) => s.trim());
       }
     } catch {
-      // Fallback: Handles comma-separated image paths saved directly as text
       parsed = raw.split(',').map((s) => s.trim());
     }
   }
 
   const list: string[] = parsed.filter(Boolean);
 
-// Only fallback to image_uri if the images array is completely empty
 if (list.length === 0 && watch.image_uri) {
   list.push(watch.image_uri);
 }
@@ -274,7 +272,7 @@ return list;
         style={[
           styles.screen,
           styles.notFoundContainer,
-          { paddingTop: insets.top + 16, paddingHorizontal: horizontalPadding },
+          { paddingTop: 16, paddingHorizontal: horizontalPadding },
         ]}
       >
         <Pressable
@@ -282,13 +280,13 @@ return list;
           style={styles.circleButtonFallback}
           onPress={() => router.back()}
         >
-          <ArrowLeft size={20} color="#1A1A1A" />
+          <ArrowLeft size={20} color={colors.label} />
         </Pressable>
         <View style={styles.notFoundCard}>
           <View style={styles.notFoundIconCircle}>
-            <Archive size={36} color="#A3A3A3" />
+            <Archive size={36} color={colors.tertiaryLabel} />
           </View>
-          <Text style={styles.notFoundTitle}>Timepiece Not Found</Text>
+          <Text style={styles.notFoundTitle} selectable>Timepiece Not Found</Text>
           <Text style={styles.notFoundDesc}>
             This watch may have been deleted or does not exist in your vault.
           </Text>
@@ -300,17 +298,17 @@ return list;
     );
   }
 
-  let progressFillColor = '#10B981';
-  let progressTrackColor = '#D1FAE5';
+  let progressFillColor = battery.goodText;
+  let progressTrackColor = battery.goodBg;
   let batteryStatusLabel = 'Optimal Charge';
 
   if (batteryHealth.percentage < 20) {
-    progressFillColor = '#EF4444';
-    progressTrackColor = '#FFE4E6';
+    progressFillColor = battery.dangerText;
+    progressTrackColor = battery.dangerBg;
     batteryStatusLabel = 'Needs Replacement Soon';
   } else if (batteryHealth.percentage <= 50) {
-    progressFillColor = '#F59E0B';
-    progressTrackColor = '#FEF3C7';
+    progressFillColor = battery.warningText;
+    progressTrackColor = battery.warningBg;
     batteryStatusLabel = 'Medium Capacity';
   }
 
@@ -319,8 +317,8 @@ return list;
       style={styles.screen}
       contentContainerStyle={[styles.content, { paddingBottom: Math.max(36, insets.bottom + 24) }]}
       showsVerticalScrollIndicator={false}
+      contentInsetAdjustmentBehavior="automatic"
     >
-      {/* HERO IMAGE CAROUSEL */}
       <View style={[styles.hero, { height: heroHeight }]}>
         {images.length > 1 ? (
           <>
@@ -343,14 +341,16 @@ return list;
                 setActiveImageIndex(Math.max(0, Math.min(index, images.length - 1)));
               }}
               renderItem={({ item }) => (
-                <Image
+                <ExpoImage
                   source={{ uri: item }}
-                  style={{ width, height: heroHeight, resizeMode: 'cover' }}
+                  style={{ width, height: heroHeight }}
+                  contentFit="cover"
+                  transition={300}
+                  placeholder={{ blurhash: 'L5H2EC=PM+yV0g-mq.wG9c010J}I' }}
                 />
               )}
             />
 
-            {/* Dot indicators */}
             <View style={styles.paginationDots}>
               {images.map((_, idx) => (
                 <View
@@ -363,43 +363,46 @@ return list;
               ))}
             </View>
 
-            {/* Photo count badge */}
             <View style={styles.photoCountBadge}>
-              <Images size={11} color="#FFFFFF" />
+              <Images size={11} color={colors.systemBackground} />
               <Text style={styles.photoCountText}>
                 {activeImageIndex + 1} / {images.length}
               </Text>
             </View>
           </>
         ) : images.length === 1 ? (
-          <Image source={{ uri: images[0] }} style={styles.heroImage} />
+          <ExpoImage
+            source={{ uri: images[0] }}
+            style={styles.heroImage}
+            contentFit="cover"
+            transition={300}
+            placeholder={{ blurhash: 'L5H2EC=PM+yV0g-mq.wG9c010J}I' }}
+          />
         ) : (
           <View style={styles.heroPlaceholder}>
-            <Shirt size={52} color="#A3A3A3" />
+            <Shirt size={52} color={colors.tertiaryLabel} />
             <Text numberOfLines={1} style={styles.heroPlaceholderText}>
               NO PHOTO AVAILABLE
             </Text>
           </View>
         )}
 
-        {/* TOP FLOATING NAVIGATION BAR */}
         <Pressable
           accessibilityLabel="Go back"
           style={[styles.circleButton, { top: topButtonInset, left: horizontalPadding }]}
           onPress={() => router.back()}
         >
-          <ArrowLeft size={20} color="#1A1A1A" />
+          <ArrowLeft size={20} color={colors.label} />
         </Pressable>
         <Pressable
           accessibilityLabel="Watch actions menu"
           style={[styles.circleButton, { top: topButtonInset, right: horizontalPadding }]}
           onPress={openActionMenu}
         >
-          <MoreVertical size={20} color="#1A1A1A" />
+          <MoreVertical size={20} color={colors.label} />
         </Pressable>
       </View>
 
-      {/* WATCH HEADER & TAGS */}
       <View style={[styles.titleBlock, { paddingHorizontal: horizontalPadding }]}>
         <View style={styles.tagsRow}>
           {collection && (
@@ -413,8 +416,8 @@ return list;
                 });
               }}
             >
-              <Folder size={12} color="#171717" />
-              <Text numberOfLines={1} style={styles.collectionBadgeText}>
+              <Folder size={12} color={colors.label} />
+              <Text numberOfLines={1} style={styles.collectionBadgeText} selectable>
                 {collection.name}
               </Text>
             </Pressable>
@@ -422,15 +425,15 @@ return list;
 
           {watch.colorway && (
             <View style={styles.colorwayBadge}>
-              <Palette size={12} color="#78350F" />
-              <Text numberOfLines={1} style={styles.colorwayBadgeText}>
+              <Palette size={12} color={battery.warningText} />
+              <Text numberOfLines={1} style={styles.colorwayBadgeText} selectable>
                 {watch.colorway}
               </Text>
             </View>
           )}
         </View>
 
-        <Text numberOfLines={1} style={styles.brand}>
+        <Text numberOfLines={1} style={styles.brand} selectable>
           {watch.brand.toUpperCase()}
         </Text>
         <Text
@@ -442,16 +445,16 @@ return list;
               lineHeight: Math.min(36, Math.max(28, width * 0.085)),
             },
           ]}
+          selectable
         >
           {watch.model_name}
         </Text>
         {watch.reference_number ? (
-          <Text numberOfLines={1} style={styles.reference}>
+          <Text numberOfLines={1} style={styles.reference} selectable>
             Ref. {watch.reference_number}
           </Text>
         ) : null}
 
-        {/* LOG WEAR TODAY INTERACTION */}
         <View style={styles.wearActionContainer}>
           <Pressable
             accessibilityLabel="Log wear today"
@@ -460,12 +463,12 @@ return list;
           >
             {justWorn ? (
               <>
-                <Check size={17} color="#FFFFFF" strokeWidth={2.8} />
+                <Check size={17} color={colors.systemBackground} strokeWidth={2.8} />
                 <Text style={styles.primaryWearButtonText}>WORN TODAY!</Text>
               </>
             ) : (
               <>
-                <Shirt size={17} color="#FFFFFF" />
+                <Shirt size={17} color={colors.systemBackground} />
                 <Text style={styles.primaryWearButtonText}>LOG WEAR TODAY</Text>
               </>
             )}
@@ -473,7 +476,7 @@ return list;
 
           <View style={styles.wearMetaRow}>
             <View style={styles.wornCountBadge}>
-              <Shirt size={12} color="#737373" />
+              <Shirt size={12} color={colors.secondaryLabel} />
               <Text style={styles.wornCountText}>
                 {justWorn
                   ? `Worn ${(watch.worn_count || 0) + 1} Times`
@@ -481,7 +484,7 @@ return list;
               </Text>
             </View>
             <View style={styles.lastWornBadge}>
-              <Clock size={12} color="#737373" />
+              <Clock size={12} color={colors.secondaryLabel} />
               <Text style={styles.lastWornText}>
                 Last worn: {justWorn ? 'Today' : formatLastWorn(watch.last_worn)}
               </Text>
@@ -490,7 +493,6 @@ return list;
         </View>
       </View>
 
-      {/* TECHNICAL SPECIFICATIONS 2x2 GRID */}
       <View style={[styles.sectionHeadingRow, { paddingHorizontal: horizontalPadding }]}>
         <Text style={styles.sectionHeading}>TECHNICAL SPECIFICATIONS</Text>
       </View>
@@ -525,7 +527,6 @@ return list;
         />
       </View>
 
-      {/* BATTERY & SERVICE HEALTH MODULE */}
       <View style={[styles.sectionHeadingRow, { paddingHorizontal: horizontalPadding, marginTop: 22 }]}>
         <Text style={styles.sectionHeading}>
           {isQuartzOrSolar ? 'BATTERY HEALTH & LIFECYCLE' : 'SERVICE & POWER RESERVE'}
@@ -539,7 +540,7 @@ return list;
               <Text style={styles.healthModuleEyebrow}>
                 {watch.battery_type ? `${watch.battery_type} BATTERY` : 'QUARTZ / SOLAR POWER'}
               </Text>
-              <Text style={styles.healthModuleTitle}>
+              <Text style={styles.healthModuleTitle} selectable>
                 {batteryHealth.hasData ? `${batteryHealth.percentage}% Battery Life` : 'Installation Date Needed'}
               </Text>
               <Text style={styles.healthStatusSub}>{batteryStatusLabel}</Text>
@@ -581,12 +582,12 @@ return list;
           >
             {batteryActionSuccess ? (
               <>
-                <Check size={15} color="#047857" />
+                <Check size={15} color={battery.goodText} />
                 <Text style={styles.secondaryActionSuccessText}>NEW BATTERY RECORDED!</Text>
               </>
             ) : (
               <>
-                <Pencil size={15} color="#171717" />
+                <Pencil size={15} color={colors.label} />
                 <Text style={styles.secondaryActionButtonText}>LOG BATTERY REPLACEMENT</Text>
               </>
             )}
@@ -597,7 +598,7 @@ return list;
           <View style={styles.healthModuleHeader}>
             <View style={styles.healthHeaderCopy}>
               <Text style={styles.healthModuleEyebrow}>MECHANICAL ESCAPEMENT</Text>
-              <Text style={styles.healthModuleTitle}>
+              <Text style={styles.healthModuleTitle} selectable>
                 {watch.power_reserve ? watch.power_reserve : 'approx. 40 - 70 Hours Reserve'}
               </Text>
               <Text style={styles.healthStatusSub}>
@@ -606,8 +607,8 @@ return list;
                   : 'No service history logged yet'}
               </Text>
             </View>
-            <View style={[styles.healthIconCircle, { backgroundColor: '#F4F2EE' }]}>
-              <ShieldCheck size={22} color="#171717" />
+            <View style={[styles.healthIconCircle, { backgroundColor: colors.secondarySystemFill }]}>
+              <ShieldCheck size={22} color={colors.label} />
             </View>
           </View>
 
@@ -618,12 +619,12 @@ return list;
           >
             {serviceActionSuccess ? (
               <>
-                <Check size={15} color="#047857" />
+                <Check size={15} color={battery.goodText} />
                 <Text style={styles.secondaryActionSuccessText}>SERVICE RECORDED FOR TODAY!</Text>
               </>
             ) : (
               <>
-                <Wrench size={15} color="#171717" />
+                <Wrench size={15} color={colors.label} />
                 <Text style={styles.secondaryActionButtonText}>LOG SERVICE</Text>
               </>
             )}
@@ -636,7 +637,7 @@ return list;
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
-    backgroundColor: '#F4F2EE',
+    backgroundColor: colors.groupedBackground,
   },
   content: {
     paddingBottom: 40,
@@ -646,66 +647,65 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   notFoundCard: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.systemBackground,
     borderRadius: 24,
+    borderCurve: 'continuous',
     borderWidth: 1,
-    borderColor: '#E8E5E0',
+    borderColor: colors.separator,
     padding: 32,
     alignItems: 'center',
     maxWidth: 340,
     width: '100%',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.06,
-    shadowRadius: 8,
-    elevation: 3,
+    boxShadow: '0 2px 8px rgba(0, 0, 0, 0.06)',
   },
   notFoundIconCircle: {
     width: 64,
     height: 64,
     borderRadius: 32,
-    backgroundColor: '#F5F4F0',
+    borderCurve: 'continuous',
+    backgroundColor: colors.secondarySystemFill,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 16,
   },
   notFoundTitle: {
-    color: '#171717',
+    color: colors.label,
     fontSize: 20,
     fontWeight: '800',
   },
   notFoundDesc: {
-    color: '#737373',
+    color: colors.secondaryLabel,
     fontSize: 13,
     textAlign: 'center',
     marginTop: 8,
     lineHeight: 18,
   },
   returnButton: {
-    backgroundColor: '#171717',
+    backgroundColor: colors.label,
     borderRadius: 999,
+    borderCurve: 'continuous',
     paddingHorizontal: 22,
     paddingVertical: 12,
     marginTop: 20,
   },
   returnButtonText: {
-    color: '#FFFFFF',
+    color: colors.systemBackground,
     fontSize: 11,
     fontWeight: '800',
     letterSpacing: 0.6,
   },
   hero: {
     width: '100%',
-    backgroundColor: '#E8E5E0',
+    backgroundColor: colors.separator,
     borderBottomLeftRadius: 30,
     borderBottomRightRadius: 30,
+    borderCurve: 'continuous',
     overflow: 'hidden',
     position: 'relative',
   },
   heroImage: {
     width: '100%',
     height: '100%',
-    resizeMode: 'cover',
   },
   heroPlaceholder: {
     flex: 1,
@@ -714,7 +714,7 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   heroPlaceholderText: {
-    color: '#A3A3A3',
+    color: colors.tertiaryLabel,
     fontSize: 10,
     letterSpacing: 1.2,
     fontWeight: '700',
@@ -733,11 +733,12 @@ const styles = StyleSheet.create({
     width: 6,
     height: 6,
     borderRadius: 3,
+    borderCurve: 'continuous',
     backgroundColor: 'rgba(255, 255, 255, 0.45)',
   },
   paginationDotActive: {
     width: 18,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.systemBackground,
   },
   photoCountBadge: {
     position: 'absolute',
@@ -748,12 +749,13 @@ const styles = StyleSheet.create({
     gap: 4,
     backgroundColor: 'rgba(0, 0, 0, 0.45)',
     borderRadius: 999,
+    borderCurve: 'continuous',
     paddingHorizontal: 10,
     paddingVertical: 5,
     zIndex: 5,
   },
   photoCountText: {
-    color: '#FFFFFF',
+    color: colors.systemBackground,
     fontSize: 11,
     fontWeight: '700',
     letterSpacing: 0.3,
@@ -763,16 +765,13 @@ const styles = StyleSheet.create({
     width: 42,
     height: 42,
     borderRadius: 21,
+    borderCurve: 'continuous',
     backgroundColor: 'rgba(255, 255, 255, 0.92)',
     borderWidth: 1,
-    borderColor: 'rgba(229, 226, 220, 0.8)',
+    borderColor: colors.systemFill,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#000000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 6,
-    elevation: 3,
+    boxShadow: '0 2px 6px rgba(0, 0, 0, 0.1)',
     zIndex: 10,
   },
   circleButtonFallback: {
@@ -782,9 +781,10 @@ const styles = StyleSheet.create({
     width: 42,
     height: 42,
     borderRadius: 21,
-    backgroundColor: '#FFFFFF',
+    borderCurve: 'continuous',
+    backgroundColor: colors.systemBackground,
     borderWidth: 1,
-    borderColor: '#E8E5E0',
+    borderColor: colors.separator,
     alignItems: 'center',
     justifyContent: 'center',
     zIndex: 10,
@@ -804,15 +804,16 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.systemBackground,
     borderWidth: 1,
-    borderColor: '#E5E2DC',
+    borderColor: colors.systemFill,
     borderRadius: 999,
+    borderCurve: 'continuous',
     paddingHorizontal: 10,
     paddingVertical: 5,
   },
   collectionBadgeText: {
-    color: '#171717',
+    color: colors.label,
     fontSize: 10,
     fontWeight: '700',
   },
@@ -820,32 +821,33 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    backgroundColor: '#FEF3C7',
+    backgroundColor: battery.warningBg,
     borderWidth: 1,
-    borderColor: '#FDE68A',
+    borderColor: battery.warningBorder,
     borderRadius: 999,
+    borderCurve: 'continuous',
     paddingHorizontal: 10,
     paddingVertical: 5,
   },
   colorwayBadgeText: {
-    color: '#78350F',
+    color: battery.warningText,
     fontSize: 10,
     fontWeight: '800',
   },
   brand: {
-    color: '#737373',
+    color: colors.secondaryLabel,
     fontSize: 11,
     letterSpacing: 1.6,
     fontWeight: '800',
     marginTop: 4,
   },
   model: {
-    color: '#1A1A1A',
+    color: colors.label,
     fontWeight: '800',
     marginTop: 4,
   },
   reference: {
-    color: '#A3A3A3',
+    color: colors.tertiaryLabel,
     fontSize: 12,
     marginTop: 4,
   },
@@ -854,25 +856,22 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   primaryWearButton: {
-    backgroundColor: '#171717',
+    backgroundColor: colors.label,
     borderRadius: 999,
+    borderCurve: 'continuous',
     paddingVertical: 14,
     paddingHorizontal: 20,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.12,
-    shadowRadius: 5,
-    elevation: 3,
+    boxShadow: '0 2px 5px rgba(0, 0, 0, 0.12)',
   },
   primaryWearButtonSuccess: {
-    backgroundColor: '#059669',
+    backgroundColor: colors.systemGreen,
   },
   primaryWearButtonText: {
-    color: '#FFFFFF',
+    color: colors.systemBackground,
     fontSize: 11,
     fontWeight: '800',
     letterSpacing: 0.8,
@@ -889,7 +888,7 @@ const styles = StyleSheet.create({
     gap: 5,
   },
   wornCountText: {
-    color: '#525252',
+    color: colors.secondaryLabel,
     fontSize: 11,
     fontWeight: '700',
   },
@@ -899,7 +898,7 @@ const styles = StyleSheet.create({
     gap: 5,
   },
   lastWornText: {
-    color: '#737373',
+    color: colors.secondaryLabel,
     fontSize: 11,
     fontWeight: '600',
   },
@@ -907,7 +906,7 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   sectionHeading: {
-    color: '#737373',
+    color: colors.secondaryLabel,
     fontSize: 10,
     letterSpacing: 1.4,
     fontWeight: '800',
@@ -918,10 +917,11 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   specCard: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.systemBackground,
     borderRadius: 16,
+    borderCurve: 'continuous',
     borderWidth: 1,
-    borderColor: '#E5E5E5',
+    borderColor: colors.separator,
     padding: 14,
     minHeight: 88,
     justifyContent: 'space-between',
@@ -930,7 +930,8 @@ const styles = StyleSheet.create({
     width: 28,
     height: 28,
     borderRadius: 14,
-    backgroundColor: '#F5F4F0',
+    borderCurve: 'continuous',
+    backgroundColor: colors.secondarySystemFill,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -938,33 +939,30 @@ const styles = StyleSheet.create({
     marginTop: 8,
   },
   specLabel: {
-    color: '#A3A3A3',
+    color: colors.tertiaryLabel,
     fontSize: 8.5,
     letterSpacing: 0.8,
     fontWeight: '800',
   },
   specValue: {
-    color: '#171717',
+    color: colors.label,
     fontSize: 14,
     fontWeight: '700',
     marginTop: 3,
   },
   specSub: {
-    color: '#737373',
+    color: colors.secondaryLabel,
     fontSize: 10,
     marginTop: 2,
   },
   healthModuleCard: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.systemBackground,
     borderWidth: 1,
-    borderColor: '#E8E5E0',
+    borderColor: colors.separator,
     borderRadius: 20,
+    borderCurve: 'continuous',
     padding: 18,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.05,
-    shadowRadius: 6,
-    elevation: 2,
+    boxShadow: '0 1px 6px rgba(0, 0, 0, 0.05)',
   },
   healthModuleHeader: {
     flexDirection: 'row',
@@ -977,19 +975,19 @@ const styles = StyleSheet.create({
     paddingRight: 10,
   },
   healthModuleEyebrow: {
-    color: '#737373',
+    color: colors.secondaryLabel,
     fontSize: 9,
     letterSpacing: 1.2,
     fontWeight: '800',
   },
   healthModuleTitle: {
-    color: '#171717',
+    color: colors.label,
     fontSize: 18,
     fontWeight: '800',
     marginTop: 3,
   },
   healthStatusSub: {
-    color: '#737373',
+    color: colors.secondaryLabel,
     fontSize: 11,
     fontWeight: '600',
     marginTop: 2,
@@ -998,18 +996,21 @@ const styles = StyleSheet.create({
     width: 42,
     height: 42,
     borderRadius: 21,
+    borderCurve: 'continuous',
     alignItems: 'center',
     justifyContent: 'center',
   },
   progressTrack: {
     height: 8,
     borderRadius: 999,
+    borderCurve: 'continuous',
     overflow: 'hidden',
     marginTop: 18,
   },
   progressFill: {
     height: '100%',
     borderRadius: 999,
+    borderCurve: 'continuous',
   },
   healthMetaRow: {
     flexDirection: 'row',
@@ -1018,15 +1019,16 @@ const styles = StyleSheet.create({
     marginTop: 8,
   },
   healthMetaText: {
-    color: '#737373',
+    color: colors.secondaryLabel,
     fontSize: 10.5,
     fontWeight: '600',
   },
   secondaryActionButton: {
-    backgroundColor: '#F4F2EE',
+    backgroundColor: colors.secondarySystemBackground,
     borderWidth: 1,
-    borderColor: '#E5E2DC',
+    borderColor: colors.systemFill,
     borderRadius: 999,
+    borderCurve: 'continuous',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -1035,17 +1037,17 @@ const styles = StyleSheet.create({
     marginTop: 18,
   },
   secondaryActionSuccess: {
-    backgroundColor: '#D1FAE5',
-    borderColor: '#A7F3D0',
+    backgroundColor: battery.goodBg,
+    borderColor: battery.goodBorder,
   },
   secondaryActionButtonText: {
-    color: '#171717',
+    color: colors.label,
     fontSize: 10,
     fontWeight: '800',
     letterSpacing: 0.6,
   },
   secondaryActionSuccessText: {
-    color: '#047857',
+    color: battery.goodText,
     fontSize: 10,
     fontWeight: '800',
     letterSpacing: 0.6,

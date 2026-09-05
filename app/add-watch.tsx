@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useLocalSearchParams, useRouter } from 'expo-router';
+import { Image as ExpoImage } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import {
@@ -18,7 +19,6 @@ import {
 } from 'lucide-react-native';
 import {
   Alert,
-  Image,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -31,10 +31,14 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useWatchContext } from '../context/WatchContext';
+import { colors } from '../theme/colors';
 import type { MovementType, WatchPriority, WatchStatus } from '../lib/db';
 
 const MOVEMENTS: MovementType[] = ['Automatic', 'Quartz', 'Manual', 'Solar'];
 const PRIORITIES: WatchPriority[] = ['Low', 'Medium', 'High', 'Grail'];
+
+const blurhash =
+  '|rF?hV%2WCj[ayj[a|j[az_NaeWBj@ayfRayfQfQM{M|azj[azf6fQfQfQIpWXofj[ayj[j[fQayWCoeoeaya}j[ayfQa{oLj?j[WVj[ayayj[fQoff7azayj[ayj[j[ayofayayayj[fQj[ayayj[ayfjj[j[ayjuayj[';
 
 type FormFieldProps = {
   label: string;
@@ -44,12 +48,12 @@ type FormFieldProps = {
 function FormField({ label, required, ...props }: FormFieldProps) {
   return (
     <View style={styles.formGroup}>
-      <Text style={styles.label}>
+      <Text selectable style={styles.label}>
         {label}
         {required && <Text style={styles.requiredStar}> *</Text>}
       </Text>
       <TextInput
-        placeholderTextColor="#A3A3A3"
+        placeholderTextColor={colors.tertiaryLabel}
         style={styles.input}
         {...props}
       />
@@ -66,7 +70,7 @@ export default function AddWatchModal() {
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const horizontalPadding = Math.max(16, Math.min(28, width * 0.055));
-  const topPadding = Math.max(12, insets.top > 0 ? insets.top + (Platform.OS === 'android' ? 8 : 4) : 16);
+  const topPadding = 16;
 
   const { id } = useLocalSearchParams<{ id?: string }>();
   const isEditMode = Boolean(id);
@@ -84,7 +88,6 @@ export default function AddWatchModal() {
     return [...ownedWatches, ...wishlistWatches].find((w) => w.id === id) ?? null;
   }, [id, ownedWatches, wishlistWatches]);
 
-  // Form State
   const [status, setStatus] = useState<WatchStatus>('owned');
   const [brand, setBrand] = useState('');
   const [model, setModel] = useState('');
@@ -93,7 +96,6 @@ export default function AddWatchModal() {
   const [selectedCollectionId, setSelectedCollectionId] = useState<string | null>(null);
   const [collectionOpen, setCollectionOpen] = useState(false);
 
-  // Specs
   const [caseDiameter, setCaseDiameter] = useState('');
   const [lugWidth, setLugWidth] = useState('');
   const [waterResistance, setWaterResistance] = useState('');
@@ -101,12 +103,10 @@ export default function AddWatchModal() {
   const [movementOpen, setMovementOpen] = useState(false);
   const [powerReserve, setPowerReserve] = useState('');
 
-  // Battery (for Quartz/Solar)
   const [batteryType, setBatteryType] = useState('');
   const [batteryDate, setBatteryDate] = useState('');
   const [showBatteryDatePicker, setShowBatteryDatePicker] = useState(false);
 
-  // Financials & Target Details
   const [purchasePrice, setPurchasePrice] = useState('');
   const [purchaseDate, setPurchaseDate] = useState('');
   const [showPurchaseDatePicker, setShowPurchaseDatePicker] = useState(false);
@@ -114,11 +114,9 @@ export default function AddWatchModal() {
   const [priority, setPriority] = useState<WatchPriority>('Medium');
   const [wishlistUrl, setWishlistUrl] = useState('');
 
-  // Photos
   const [imageUris, setImageUris] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
 
-  // Pre-populate when in Edit Mode
 useEffect(() => {
   if (existingWatch) {
     setStatus(existingWatch.status || 'owned');
@@ -140,7 +138,6 @@ useEffect(() => {
     setPriority((existingWatch.priority as WatchPriority) || 'Medium');
     setWishlistUrl(existingWatch.wishlist_url || '');
 
-    // SAFELY PARSE IMAGES EVEN IF STORED AS A STRING IN SQLITE
     let parsedImages: string[] = [];
     
     if (Array.isArray(existingWatch.images)) {
@@ -172,7 +169,6 @@ useEffect(() => {
   const isQuartzOrSolar = movement === 'Quartz' || movement === 'Solar';
   const isMechanical = movement === 'Automatic' || movement === 'Manual';
 
-  // Photo handlers
   async function choosePhotos() {
     const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (!permission.granted) {
@@ -246,7 +242,6 @@ useEffect(() => {
   wishlist_url: status === 'wishlist' && wishlistUrl.trim() ? wishlistUrl.trim() : null,
   image_uri: imageUris[0] || null,
 
-  // Pass array directly to satisfy Partial<WatchData>
   images: imageUris.length > 0 ? imageUris : null,
 };
 
@@ -268,12 +263,10 @@ useEffect(() => {
 
   return (
     <View style={[styles.container, { paddingTop: topPadding }]}>
-      {/* Modal Grab Handle */}
       <View style={styles.handleContainer}>
         <View style={styles.handle} />
       </View>
 
-      {/* Top Header */}
       <View style={[styles.header, { paddingHorizontal: horizontalPadding }]}>
         <View style={styles.headerCopy}>
           <Text numberOfLines={1} style={styles.eyebrow}>
@@ -295,7 +288,7 @@ useEffect(() => {
           style={styles.closeButton}
           onPress={() => router.back()}
         >
-          <X color="#171717" size={20} />
+          <X color={colors.label} size={20} />
         </Pressable>
       </View>
 
@@ -305,6 +298,7 @@ useEffect(() => {
         keyboardVerticalOffset={Platform.OS === 'ios' ? 8 : 0}
       >
         <ScrollView
+          contentInsetAdjustmentBehavior="automatic"
           contentContainerStyle={[
             styles.content,
             {
@@ -315,7 +309,6 @@ useEffect(() => {
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
-          {/* VAULT / WISHLIST SEGMENTED TOGGLE */}
           <View style={styles.segmentRow}>
             <Pressable
               onPress={() => setStatus('owned')}
@@ -335,38 +328,39 @@ useEffect(() => {
             </Pressable>
           </View>
 
-          {/* PHOTO UPLOADER */}
-          <Text style={styles.sectionHeaderTitle}>PHOTOS & WRIST SHOTS</Text>
+          <Text selectable style={styles.sectionHeaderTitle}>PHOTOS & WRIST SHOTS</Text>
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
             contentContainerStyle={styles.photoStrip}
           >
-            {/* First tile: Dotted (+) button */}
             <Pressable
               accessibilityLabel="Upload from library"
               style={styles.addPhotoTile}
               onPress={choosePhotos}
             >
-              <Plus size={22} color="#737373" strokeWidth={2.4} />
+              <Plus size={22} color={colors.secondaryLabel} strokeWidth={2.4} />
               <Text style={styles.addPhotoText}>Add Photo</Text>
             </Pressable>
 
-            {/* Quick camera button */}
             <Pressable
               accessibilityLabel="Capture wrist shot"
               style={styles.cameraTile}
               onPress={capturePhoto}
             >
-              <Camera size={20} color="#737373" />
+              <Camera size={20} color={colors.secondaryLabel} />
               <Text style={styles.addPhotoText}>Camera</Text>
             </Pressable>
 
-            {/* Selected Thumbnails */}
             {imageUris.map((uri, index) => (
               <View key={`${uri}-${index}`} style={styles.photoThumbnail}>
-                <Image source={{ uri }} style={styles.photoImage} />
-                {/* Cover badge — only on first image */}
+                <ExpoImage
+                  source={{ uri }}
+                  style={styles.photoImage}
+                  contentFit="cover"
+                  placeholder={blurhash}
+                  transition={200}
+                />
                 {index === 0 && (
                   <View style={styles.coverBadge}>
                     <Text style={styles.coverBadgeText}>COVER</Text>
@@ -378,14 +372,13 @@ useEffect(() => {
                   style={styles.removePhotoBadge}
                   onPress={() => setImageUris((prev) => prev.filter((_, i) => i !== index))}
                 >
-                  <X size={11} color="#FFFFFF" strokeWidth={2.6} />
+                  <X size={11} color={colors.systemBackground} strokeWidth={2.6} />
                 </Pressable>
               </View>
             ))}
           </ScrollView>
 
-          {/* CORE DETAILS */}
-          <Text style={styles.sectionHeaderTitle}>CORE DETAILS</Text>
+          <Text selectable style={styles.sectionHeaderTitle}>CORE DETAILS</Text>
           <FormField
             label="BRAND NAME"
             required
@@ -417,20 +410,19 @@ useEffect(() => {
             placeholder="e.g. Stealth Black, Full Metal Silver, Tiffany Blue"
           />
 
-          {/* Collection Assignment */}
           <View style={styles.formGroup}>
-            <Text style={styles.label}>COLLECTION ASSIGNMENT</Text>
+            <Text selectable style={styles.label}>COLLECTION ASSIGNMENT</Text>
             <Pressable
               style={styles.select}
               onPress={() => setCollectionOpen((open) => !open)}
             >
               <View style={styles.selectLabelRow}>
-                <Folder size={16} color="#737373" />
+                <Folder size={16} color={colors.secondaryLabel} />
                 <Text numberOfLines={1} style={styles.selectText}>
                   {selectedCollection ? selectedCollection.name : 'None (Unassigned)'}
                 </Text>
               </View>
-              <ChevronDown size={18} color="#737373" />
+              <ChevronDown size={18} color={colors.secondaryLabel} />
             </Pressable>
 
             {collectionOpen && (
@@ -451,7 +443,7 @@ useEffect(() => {
                   >
                     None (Unassigned)
                   </Text>
-                  {selectedCollectionId === null && <Check size={15} color="#1A1A1A" />}
+                  {selectedCollectionId === null && <Check size={15} color={colors.label} />}
                 </Pressable>
                 {collections
                   .filter((col) => col.id !== 'all')
@@ -473,15 +465,14 @@ useEffect(() => {
                       >
                         {col.name}
                       </Text>
-                      {selectedCollectionId === col.id && <Check size={15} color="#1A1A1A" />}
+                      {selectedCollectionId === col.id && <Check size={15} color={colors.label} />}
                     </Pressable>
                   ))}
               </View>
             )}
           </View>
 
-          {/* TECHNICAL SPECIFICATIONS (2-COLUMN GRID) */}
-          <Text style={styles.sectionHeaderTitle}>TECHNICAL SPECIFICATIONS</Text>
+          <Text selectable style={styles.sectionHeaderTitle}>TECHNICAL SPECIFICATIONS</Text>
           <View style={styles.twoColumnRow}>
             <View style={styles.columnItem}>
               <FormField
@@ -531,10 +522,9 @@ useEffect(() => {
             </View>
           </View>
 
-          {/* MOVEMENT & BATTERY LOGIC */}
-          <Text style={styles.sectionHeaderTitle}>MOVEMENT & POWER</Text>
+          <Text selectable style={styles.sectionHeaderTitle}>MOVEMENT & POWER</Text>
           <View style={styles.formGroup}>
-            <Text style={styles.label}>MOVEMENT TYPE</Text>
+            <Text selectable style={styles.label}>MOVEMENT TYPE</Text>
             <Pressable
               style={styles.select}
               onPress={() => setMovementOpen((open) => !open)}
@@ -542,7 +532,7 @@ useEffect(() => {
               <Text numberOfLines={1} style={styles.selectText}>
                 {movement}
               </Text>
-              <ChevronDown size={18} color="#737373" />
+              <ChevronDown size={18} color={colors.secondaryLabel} />
             </Pressable>
 
             {movementOpen && (
@@ -565,17 +555,16 @@ useEffect(() => {
                     >
                       {type}
                     </Text>
-                    {movement === type && <Check size={15} color="#1A1A1A" />}
+                    {movement === type && <Check size={15} color={colors.label} />}
                   </Pressable>
                 ))}
               </View>
             )}
           </View>
 
-          {/* Conditional Date for Quartz/Solar */}
           {isQuartzOrSolar && (
             <View style={styles.formGroup}>
-              <Text style={styles.label}>LAST BATTERY SWAP DATE</Text>
+              <Text selectable style={styles.label}>LAST BATTERY SWAP DATE</Text>
               <Pressable
                 style={styles.select}
                 onPress={() => setShowBatteryDatePicker(true)}
@@ -586,7 +575,7 @@ useEffect(() => {
                 >
                   {batteryDate || 'Select swap date (YYYY-MM-DD)'}
                 </Text>
-                <Clock size={16} color="#737373" />
+                <Clock size={16} color={colors.secondaryLabel} />
               </Pressable>
 
               {showBatteryDatePicker && (
@@ -602,8 +591,7 @@ useEffect(() => {
             </View>
           )}
 
-          {/* FINANCIALS & TARGET DETAILS */}
-          <Text style={styles.sectionHeaderTitle}>
+          <Text selectable style={styles.sectionHeaderTitle}>
             {status === 'owned' ? 'VAULT & FINANCIAL DETAILS' : 'WISHLIST TARGET DETAILS'}
           </Text>
 
@@ -618,7 +606,7 @@ useEffect(() => {
               />
 
               <View style={styles.formGroup}>
-                <Text style={styles.label}>PURCHASE DATE</Text>
+                <Text selectable style={styles.label}>PURCHASE DATE</Text>
                 <Pressable
                   style={styles.select}
                   onPress={() => setShowPurchaseDatePicker(true)}
@@ -629,7 +617,7 @@ useEffect(() => {
                   >
                     {purchaseDate || 'Select acquisition date (YYYY-MM-DD)'}
                   </Text>
-                  <Clock size={16} color="#737373" />
+                  <Clock size={16} color={colors.secondaryLabel} />
                 </Pressable>
 
                 {showPurchaseDatePicker && (
@@ -655,7 +643,7 @@ useEffect(() => {
               />
 
               <View style={styles.formGroup}>
-                <Text style={styles.label}>PRIORITY LEVEL</Text>
+                <Text selectable style={styles.label}>PRIORITY LEVEL</Text>
                 <View style={styles.priorityPillRow}>
                   {PRIORITIES.map((lvl) => {
                     const isSelected = priority === lvl;
@@ -694,7 +682,6 @@ useEffect(() => {
           )}
         </ScrollView>
 
-        {/* PRIMARY BOTTOM SUBMISSION BUTTON */}
         <View
           style={[
             styles.bottomBar,
@@ -729,7 +716,7 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   container: {
     flex: 1,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.systemBackground,
   },
   handleContainer: {
     alignItems: 'center',
@@ -740,7 +727,8 @@ const styles = StyleSheet.create({
     width: 38,
     height: 4,
     borderRadius: 2,
-    backgroundColor: '#D4D4D4',
+    backgroundColor: colors.systemFill,
+    borderCurve: 'continuous',
   },
   header: {
     flexDirection: 'row',
@@ -748,25 +736,26 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingVertical: 12,
     borderBottomWidth: 1,
-    borderBottomColor: '#F0EEEA',
+    borderBottomColor: colors.separator,
   },
   headerCopy: { flex: 1, minWidth: 0 },
-  eyebrow: { color: '#737373', fontSize: 10, letterSpacing: 1.6, fontWeight: '800' },
-  title: { color: '#1A1A1A', fontWeight: '800', marginTop: 4 },
+  eyebrow: { color: colors.secondaryLabel, fontSize: 10, letterSpacing: 1.6, fontWeight: '800' },
+  title: { color: colors.label, fontWeight: '800', marginTop: 4 },
   closeButton: {
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: '#F4F2EE',
+    backgroundColor: colors.secondarySystemBackground,
     alignItems: 'center',
     justifyContent: 'center',
     marginLeft: 12,
+    borderCurve: 'continuous',
   },
   content: {
     paddingTop: 16,
   },
   sectionHeaderTitle: {
-    color: '#171717',
+    color: colors.label,
     fontSize: 11,
     letterSpacing: 1.2,
     fontWeight: '800',
@@ -776,10 +765,11 @@ const styles = StyleSheet.create({
   segmentRow: {
     flexDirection: 'row',
     gap: 6,
-    backgroundColor: '#F4F2EE',
+    backgroundColor: colors.secondarySystemBackground,
     borderRadius: 999,
     padding: 4,
     marginBottom: 6,
+    borderCurve: 'continuous',
   },
   segment: {
     flex: 1,
@@ -787,10 +777,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingVertical: 12,
     borderRadius: 999,
+    borderCurve: 'continuous',
   },
-  segmentActive: { backgroundColor: '#1A1A1A' },
-  segmentText: { color: '#737373', fontSize: 11, fontWeight: '800', letterSpacing: 0.5 },
-  segmentTextActive: { color: '#FFFFFF' },
+  segmentActive: { backgroundColor: colors.label },
+  segmentText: { color: colors.secondaryLabel, fontSize: 11, fontWeight: '800', letterSpacing: 0.5 },
+  segmentTextActive: { color: colors.systemBackground },
   photoStrip: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -803,25 +794,27 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     borderWidth: 1.5,
     borderStyle: 'dashed',
-    borderColor: '#A3A3A3',
-    backgroundColor: '#FAFAF8',
+    borderColor: colors.tertiaryLabel,
+    backgroundColor: colors.tertiarySystemBackground,
     alignItems: 'center',
     justifyContent: 'center',
     gap: 4,
+    borderCurve: 'continuous',
   },
   cameraTile: {
     width: 86,
     height: 86,
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: '#E5E2DC',
-    backgroundColor: '#F4F2EE',
+    borderColor: colors.systemFill,
+    backgroundColor: colors.secondarySystemBackground,
     alignItems: 'center',
     justifyContent: 'center',
     gap: 4,
+    borderCurve: 'continuous',
   },
   addPhotoText: {
-    color: '#737373',
+    color: colors.secondaryLabel,
     fontSize: 9,
     fontWeight: '800',
     letterSpacing: 0.4,
@@ -832,12 +825,12 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     overflow: 'hidden',
     position: 'relative',
-    backgroundColor: '#F0EEEA',
+    backgroundColor: colors.secondarySystemFill,
+    borderCurve: 'continuous',
   },
   photoImage: {
     width: '100%',
     height: '100%',
-    resizeMode: 'cover',
   },
   removePhotoBadge: {
     position: 'absolute',
@@ -849,6 +842,7 @@ const styles = StyleSheet.create({
     borderRadius: 11,
     alignItems: 'center',
     justifyContent: 'center',
+    borderCurve: 'continuous',
   },
   coverBadge: {
     position: 'absolute',
@@ -858,9 +852,10 @@ const styles = StyleSheet.create({
     borderRadius: 6,
     paddingHorizontal: 5,
     paddingVertical: 2,
+    borderCurve: 'continuous',
   },
   coverBadgeText: {
-    color: '#FFFFFF',
+    color: colors.systemBackground,
     fontSize: 7,
     fontWeight: '800',
     letterSpacing: 0.5,
@@ -869,31 +864,33 @@ const styles = StyleSheet.create({
     marginBottom: 14,
   },
   label: {
-    color: '#737373',
+    color: colors.secondaryLabel,
     fontSize: 10,
     letterSpacing: 1.2,
     fontWeight: '800',
     marginBottom: 8,
   },
   requiredStar: {
-    color: '#BE123C',
+    color: colors.systemRed,
   },
   input: {
-    backgroundColor: '#F4F2EE',
+    backgroundColor: colors.secondarySystemBackground,
     borderRadius: 12,
-    color: '#1A1A1A',
+    color: colors.label,
     paddingHorizontal: 16,
     paddingVertical: 13,
     fontSize: 15,
+    borderCurve: 'continuous',
   },
   select: {
-    backgroundColor: '#F4F2EE',
+    backgroundColor: colors.secondarySystemBackground,
     borderRadius: 12,
     paddingHorizontal: 16,
     paddingVertical: 14,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    borderCurve: 'continuous',
   },
   selectLabelRow: {
     flexDirection: 'row',
@@ -902,13 +899,14 @@ const styles = StyleSheet.create({
     flex: 1,
     minWidth: 0,
   },
-  selectText: { color: '#1A1A1A', fontSize: 15, flexShrink: 1 },
-  placeholderText: { color: '#A3A3A3', fontSize: 15 },
+  selectText: { color: colors.label, fontSize: 15, flexShrink: 1 },
+  placeholderText: { color: colors.tertiaryLabel, fontSize: 15 },
   dropdown: {
-    backgroundColor: '#F4F2EE',
+    backgroundColor: colors.secondarySystemBackground,
     borderRadius: 12,
     marginTop: 6,
     overflow: 'hidden',
+    borderCurve: 'continuous',
   },
   dropdownItem: {
     padding: 14,
@@ -916,8 +914,8 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
   },
-  optionText: { color: '#737373', fontSize: 14 },
-  activeOption: { color: '#1A1A1A', fontWeight: '700' },
+  optionText: { color: colors.secondaryLabel, fontSize: 14 },
+  activeOption: { color: colors.label, fontWeight: '700' },
   twoColumnRow: {
     flexDirection: 'row',
     gap: 12,
@@ -933,45 +931,43 @@ const styles = StyleSheet.create({
     flex: 1,
     minWidth: 0,
     alignItems: 'center',
-    backgroundColor: '#F4F2EE',
+    backgroundColor: colors.secondarySystemBackground,
     borderRadius: 10,
     paddingVertical: 12,
+    borderCurve: 'continuous',
   },
   priorityPillActive: {
-    backgroundColor: '#1A1A1A',
+    backgroundColor: colors.label,
   },
   priorityPillText: {
-    color: '#737373',
+    color: colors.secondaryLabel,
     fontSize: 10,
     fontWeight: '800',
     letterSpacing: 0.5,
   },
   priorityPillTextActive: {
-    color: '#FFFFFF',
+    color: colors.systemBackground,
   },
   bottomBar: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.systemBackground,
     borderTopWidth: 1,
-    borderColor: '#E5E2DC',
+    borderColor: colors.systemFill,
     paddingTop: 12,
   },
   saveButton: {
-    backgroundColor: '#171717',
+    backgroundColor: colors.label,
     borderRadius: 999,
     paddingVertical: 15,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 5,
-    elevation: 3,
+    borderCurve: 'continuous',
+    boxShadow: '0 2px 5px rgba(0, 0, 0, 0.10)',
   },
   saveButtonDisabled: {
     opacity: 0.45,
   },
   saveButtonText: {
-    color: '#FFFFFF',
+    color: colors.systemBackground,
     fontSize: 11,
     fontWeight: '800',
     letterSpacing: 0.8,
