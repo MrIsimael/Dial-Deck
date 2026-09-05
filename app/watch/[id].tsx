@@ -19,6 +19,7 @@ import {
   Check,
   Clock,
   Compass,
+  DollarSign,
   Droplets,
   Folder,
   Gauge,
@@ -449,6 +450,11 @@ return list;
         >
           {watch.model_name}
         </Text>
+        {watch.nickname ? (
+          <Text numberOfLines={1} style={styles.nickname} selectable>
+            {watch.nickname}
+          </Text>
+        ) : null}
         {watch.reference_number ? (
           <Text numberOfLines={1} style={styles.reference} selectable>
             Ref. {watch.reference_number}
@@ -525,6 +531,58 @@ return list;
           subtext="Depth rating"
           cardWidth={cardWidth}
         />
+      </View>
+
+      <View style={[styles.sectionHeadingRow, { paddingHorizontal: horizontalPadding, marginTop: 22 }]}>
+        <Text style={styles.sectionHeading}>
+          {watch.status === 'owned' ? 'PURCHASE & ACQUISITION' : 'WISHLIST TARGET'}
+        </Text>
+      </View>
+      <View style={[styles.specGrid, { paddingHorizontal: horizontalPadding }]}>
+        <SpecCard
+          icon={DollarSign}
+          label={watch.status === 'owned' ? 'PURCHASE PRICE' : 'TARGET PRICE'}
+          value={
+            watch.status === 'owned'
+              ? watch.purchase_price !== null && watch.purchase_price !== undefined
+                ? `$${watch.purchase_price.toLocaleString()}`
+                : 'Not recorded'
+              : watch.target_price !== null && watch.target_price !== undefined
+                ? `$${watch.target_price.toLocaleString()}`
+                : 'Not set'
+          }
+          subtext={watch.status === 'owned' ? 'Acquisition cost' : 'Budget threshold'}
+          cardWidth={cardWidth}
+        />
+        <SpecCard
+          icon={Clock}
+          label={watch.status === 'owned' ? 'PURCHASE DATE' : 'PRIORITY'}
+          value={
+            watch.status === 'owned'
+              ? watch.purchase_date || 'Not recorded'
+              : watch.priority || 'Medium'
+          }
+          subtext={watch.status === 'owned' ? 'Date of acquisition' : 'Acquisition priority'}
+          cardWidth={cardWidth}
+        />
+        {watch.seller ? (
+          <SpecCard
+            icon={Folder}
+            label="SELLER / RETAILER"
+            value={watch.seller}
+            subtext="Purchase source"
+            cardWidth={cardWidth}
+          />
+        ) : null}
+        {watch.status === 'owned' && watch.purchase_date ? null : watch.status !== 'owned' && watch.wishlist_url ? (
+          <SpecCard
+            icon={ShieldCheck}
+            label="LISTING URL"
+            value="Saved link"
+            subtext="Tap to open (if configured)"
+            cardWidth={cardWidth}
+          />
+        ) : null}
       </View>
 
       <View style={[styles.sectionHeadingRow, { paddingHorizontal: horizontalPadding, marginTop: 22 }]}>
@@ -845,6 +903,13 @@ const styles = StyleSheet.create({
     color: colors.label,
     fontWeight: '800',
     marginTop: 4,
+  },
+  nickname: {
+    color: colors.systemBlue,
+    fontSize: 15,
+    fontWeight: '700',
+    marginTop: 6,
+    fontStyle: 'italic',
   },
   reference: {
     color: colors.tertiaryLabel,

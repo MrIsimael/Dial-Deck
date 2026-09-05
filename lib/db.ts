@@ -1,7 +1,7 @@
 import * as SQLite from 'expo-sqlite';
 
 export type WatchStatus = 'owned' | 'wishlist';
-export type MovementType = 'Quartz' | 'Automatic' | 'Manual' | 'Solar';
+export type MovementType = 'Quartz' | 'Automatic' | 'Manual' | 'Solar' | 'Kinetic / Spring Drive / Other';
 export type WatchPriority = 'High' | 'Medium' | 'Low' | 'Grail';
 
 export type WatchCollection = {
@@ -18,6 +18,7 @@ export type Watch = {
   status: WatchStatus;
   brand: string;
   model_name: string;
+  nickname?: string | null;
   reference_number?: string | null;
   movement_type?: MovementType | null;
   battery_type?: string | null;
@@ -32,6 +33,7 @@ export type Watch = {
   colorway?: string | null;
   purchase_price?: number | null;
   purchase_date?: string | null;
+  seller?: string | null;
   case_diameter?: string | null;
   water_resistance?: string | null;
   lug_width?: string | null;
@@ -60,8 +62,9 @@ export async function initializeDatabase() {
       status TEXT NOT NULL CHECK (status IN ('owned', 'wishlist')),
       brand TEXT NOT NULL,
       model_name TEXT NOT NULL,
+      nickname TEXT,
       reference_number TEXT,
-      movement_type TEXT CHECK (movement_type IN ('Quartz', 'Automatic', 'Manual', 'Solar')),
+      movement_type TEXT CHECK (movement_type IN ('Quartz', 'Automatic', 'Manual', 'Solar', 'Kinetic / Spring Drive / Other')),
       battery_type TEXT,
       last_battery_change TEXT,
       estimated_battery_years REAL DEFAULT 3.0,
@@ -74,6 +77,7 @@ export async function initializeDatabase() {
       colorway TEXT,
       purchase_price REAL,
       purchase_date TEXT,
+      seller TEXT,
       case_diameter TEXT,
       water_resistance TEXT,
       lug_width TEXT,
@@ -111,6 +115,8 @@ export async function initializeDatabase() {
   if (!columns.some((column) => column.name === 'power_reserve')) await database.execAsync('ALTER TABLE watches ADD COLUMN power_reserve TEXT');
   if (!columns.some((column) => column.name === 'last_worn')) await database.execAsync('ALTER TABLE watches ADD COLUMN last_worn TEXT');
   if (!columns.some((column) => column.name === 'last_service_date')) await database.execAsync('ALTER TABLE watches ADD COLUMN last_service_date TEXT');
+  if (!columns.some((column) => column.name === 'nickname')) await database.execAsync('ALTER TABLE watches ADD COLUMN nickname TEXT').catch(() => undefined);
+  if (!columns.some((column) => column.name === 'seller')) await database.execAsync('ALTER TABLE watches ADD COLUMN seller TEXT').catch(() => undefined);
 
   const colColumns = await database.getAllAsync<{ name: string }>('PRAGMA table_info(collections)');
   if (!colColumns.some((col) => col.name === 'color')) await database.execAsync('ALTER TABLE collections ADD COLUMN color TEXT');
@@ -230,17 +236,18 @@ export async function addWatch(watchData: WatchData): Promise<string> {
 
   await database.runAsync(
     `INSERT INTO watches (
-      id, collection_id, status, brand, model_name, reference_number,
+      id, collection_id, status, brand, model_name, nickname, reference_number,
       movement_type, battery_type, last_battery_change, estimated_battery_years,
       target_price, priority, wishlist_url, image_uri, images, notes, colorway,
       case_diameter, water_resistance, lug_width, lug_to_lug, caliber, power_reserve,
-      purchase_price, purchase_date, created_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      purchase_price, purchase_date, seller, created_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     id,
     watchData.collection_id ?? null,
     watchData.status,
     watchData.brand,
     watchData.model_name,
+    watchData.nickname ?? null,
     watchData.reference_number ?? null,
     watchData.movement_type ?? null,
     watchData.battery_type ?? null,
@@ -261,6 +268,7 @@ export async function addWatch(watchData: WatchData): Promise<string> {
     watchData.power_reserve ?? null,
     watchData.purchase_price ?? null,
     watchData.purchase_date ?? null,
+    watchData.seller ?? null,
     createdAt,
   );
 
@@ -281,6 +289,7 @@ export async function updateWatch(id: string, watchData: Partial<WatchData>): Pr
       status = COALESCE(?, status),
       brand = COALESCE(?, brand),
       model_name = COALESCE(?, model_name),
+      nickname = ?,
       reference_number = ?,
       movement_type = ?,
       battery_type = ?,
@@ -300,12 +309,14 @@ export async function updateWatch(id: string, watchData: Partial<WatchData>): Pr
       caliber = ?,
       power_reserve = ?,
       purchase_price = ?,
-      purchase_date = ?
+      purchase_date = ?,
+      seller = ?
     WHERE id = ?`,
     watchData.collection_id !== undefined ? watchData.collection_id : null,
     watchData.status !== undefined ? watchData.status : null,
     watchData.brand !== undefined ? watchData.brand : null,
     watchData.model_name !== undefined ? watchData.model_name : null,
+    watchData.nickname !== undefined ? watchData.nickname : null,
     watchData.reference_number ?? null,
     watchData.movement_type ?? null,
     watchData.battery_type ?? null,
@@ -326,6 +337,7 @@ export async function updateWatch(id: string, watchData: Partial<WatchData>): Pr
     watchData.power_reserve ?? null,
     watchData.purchase_price ?? null,
     watchData.purchase_date ?? null,
+    watchData.seller !== undefined ? watchData.seller : null,
     id
   );
 }

@@ -1,6 +1,7 @@
 import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
 import type { Watch } from './db';
+import { parseDateString } from './parse';
 
 const BATTERY_CHANNEL_ID = 'battery-reminders';
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -22,8 +23,8 @@ export async function scheduleBatteryReminder(
     return null;
   }
 
-  const lastBatteryChange = new Date(watch.last_battery_change);
-  if (Number.isNaN(lastBatteryChange.getTime())) return null;
+  const lastBatteryChange = parseDateString(watch.last_battery_change);
+  if (!lastBatteryChange) return null;
 
   const expirationDate = new Date(
     lastBatteryChange.getTime() + watch.estimated_battery_years * 365.25 * DAY_MS,

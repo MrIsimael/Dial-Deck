@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Image as ExpoImage } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
+import * as FileSystem from 'expo-file-system';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import {
   Battery,
@@ -32,10 +33,18 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useWatchContext } from '../context/WatchContext';
 import { colors } from '../theme/colors';
+import { parseDateString, parsePriceNumber } from '../lib/parse';
+import {
+  deletePersistedImage,
+  ensureWatchPhotosDir,
+  isPersistedWatchPhoto,
+  persistImage,
+} from '../lib/filesystem';
 import type { MovementType, WatchPriority, WatchStatus } from '../lib/db';
 
-const MOVEMENTS: MovementType[] = ['Automatic', 'Quartz', 'Manual', 'Solar'];
+const MOVEMENTS: MovementType[] = ['Automatic', 'Manual', 'Quartz', 'Solar', 'Kinetic / Spring Drive / Other'];
 const PRIORITIES: WatchPriority[] = ['Low', 'Medium', 'High', 'Grail'];
+const MAX_PHOTOS = 3;
 
 const blurhash =
   '|rF?hV%2WCj[ayj[a|j[az_NaeWBj@ayfRayfQfQM{M|azj[azf6fQfQfQIpWXofj[ayj[j[fQayWCoeoeaya}j[ayfQa{oLj?j[WVj[ayayj[fQoff7azayj[ayj[j[ayofayayayj[fQj[ayayj[ayfjj[j[ayjuayj[';
@@ -91,8 +100,10 @@ export default function AddWatchModal() {
   const [status, setStatus] = useState<WatchStatus>('owned');
   const [brand, setBrand] = useState('');
   const [model, setModel] = useState('');
+  const [nickname, setNickname] = useState('');
   const [reference, setReference] = useState('');
   const [colorway, setColorway] = useState('');
+  const [seller, setSeller] = useState('');
   const [selectedCollectionId, setSelectedCollectionId] = useState<string | null>(null);
   const [collectionOpen, setCollectionOpen] = useState(false);
 
@@ -122,8 +133,10 @@ useEffect(() => {
     setStatus(existingWatch.status || 'owned');
     setBrand(existingWatch.brand || '');
     setModel(existingWatch.model_name || '');
+    setNickname(existingWatch.nickname || '');
     setReference(existingWatch.reference_number || '');
     setColorway(existingWatch.colorway || '');
+    setSeller(existingWatch.seller || '');
     setSelectedCollectionId(existingWatch.collection_id || null);
     setCaseDiameter(existingWatch.case_diameter || '');
     setLugWidth(existingWatch.lug_width || '');
@@ -174,15 +187,19 @@ useEffect(() => {
     if (!permission.granted) {
       return Alert.alert('Photos permission needed', 'Allow photo access to choose watch images.');
     }
+    const remaining = MAX_PHOTOS - imageUris.length;
+    if (remaining <= 0) {
+      return Alert.alert('Maximum photos reached', `You can add up to ${MAX_PHOTOS} photos per watch.`);
+    }
     const result = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ['images'],
       allowsMultipleSelection: true,
-      selectionLimit: 6,
+      selectionLimit: remaining,
       quality: 0.85,
     });
     if (!result.canceled) {
       const newUris = result.assets.map((asset) => asset.uri);
-      setImageUris((prev) => [...prev, ...newUris]);
+      setImageUris((prev) => [...prev, ...newUris].slice(0, MAX_PHOTOS));
     }
   }
 
@@ -191,13 +208,16 @@ useEffect(() => {
     if (!permission.granted) {
       return Alert.alert('Camera permission needed', 'Allow camera access to take a wrist shot.');
     }
+    if (imageUris.length >= MAX_PHOTOS) {
+      return Alert.alert('Maximum photos reached', `You can add up to ${MAX_PHOTOS} photos per watch.`);
+    }
     const result = await ImagePicker.launchCameraAsync({
       allowsEditing: true,
       aspect: [4, 3],
       quality: 0.85,
     });
     if (!result.canceled) {
-      setImageUris((prev) => [...prev, result.assets[0].uri]);
+      setImageUris((prev) => [...prev, result.assets[0].uri].slice(0, MAX_PHOTOS));
     }
   }
 
@@ -214,19 +234,39 @@ useEffect(() => {
     setSaving(true);
 
     try {
-      const parsedPurchasePrice = purchasePrice.trim()
-        ? Number(purchasePrice.replace(/[^0-9.]/g, ''))
-        : null;
-      const parsedTargetPrice = targetPrice.trim()
-        ? Number(targetPrice.replace(/[^0-9.]/g, ''))
-        : null;
+      await ensureWatchPhotosDir();
+      const persistedUris: string[] = [];
+      for (const uri of imageUris) {
+        if (isPersistedWatchPhoto(uri)) {
+          persistedUris.push(uri);
+        } else {
+            persistedUris.push(await persistImage(uri));
+          }
+      }
+
+      const finalImages = persistedUris.slice(0, MAX_PHOTOS);
+
+      const parsedPurchasePrice = parsePriceNumber(purchasePrice);
+      const parsedTargetPrice = parsePriceNumber(targetPrice);
+
+      const parsedPurchaseDate = parseDateString(purchaseDate);
+      const storedPurchaseDate = parsedPurchaseDate
+        ? parsedPurchaseDate.toISOString().slice(0, 10)
+        : purchaseDate && purchaseDate.trim() || null;
+
+      const parsedBatteryDate = parseDateString(batteryDate);
+      const storedBatteryDate = parsedBatteryDate
+        ? parsedBatteryDate.toISOString().slice(0, 10)
+        : batteryDate && batteryDate.trim() || null;
 
       const payload = {
   status,
   brand: trimmedBrand,
   model_name: trimmedModel,
+  nickname: nickname.trim() || null,
   reference_number: reference.trim() || null,
   colorway: colorway.trim() || null,
+  seller: seller.trim() || null,
   collection_id: selectedCollectionId || null,
   case_diameter: caseDiameter.trim() || null,
   lug_width: lugWidth.trim() || null,
@@ -234,15 +274,15 @@ useEffect(() => {
   movement_type: movement,
   power_reserve: isMechanical && powerReserve.trim() ? powerReserve.trim() : null,
   battery_type: isQuartzOrSolar && batteryType.trim() ? batteryType.trim() : null,
-  last_battery_change: isQuartzOrSolar && batteryDate.trim() ? batteryDate.trim() : null,
-  purchase_price: status === 'owned' && Number.isFinite(parsedPurchasePrice) ? parsedPurchasePrice : null,
-  purchase_date: status === 'owned' && purchaseDate.trim() ? purchaseDate.trim() : null,
-  target_price: status === 'wishlist' && Number.isFinite(parsedTargetPrice) ? parsedTargetPrice : null,
+  last_battery_change: isQuartzOrSolar ? storedBatteryDate : null,
+  purchase_price: status === 'owned' && parsedPurchasePrice !== null ? parsedPurchasePrice : null,
+  purchase_date: status === 'owned' ? storedPurchaseDate : null,
+  target_price: status === 'wishlist' && parsedTargetPrice !== null ? parsedTargetPrice : null,
   priority: status === 'wishlist' ? priority : null,
   wishlist_url: status === 'wishlist' && wishlistUrl.trim() ? wishlistUrl.trim() : null,
-  image_uri: imageUris[0] || null,
+  image_uri: finalImages[0] || null,
 
-  images: imageUris.length > 0 ? imageUris : null,
+  images: finalImages.length > 0 ? finalImages : null,
 };
 
       if (isEditMode && id) {
@@ -370,7 +410,11 @@ useEffect(() => {
                   accessibilityLabel="Remove photo"
                   hitSlop={8}
                   style={styles.removePhotoBadge}
-                  onPress={() => setImageUris((prev) => prev.filter((_, i) => i !== index))}
+                  onPress={() => {
+                    const removing = imageUris[index];
+                    setImageUris((prev) => prev.filter((_, i) => i !== index));
+                    if (removing) void deletePersistedImage(removing);
+                  }}
                 >
                   <X size={11} color={colors.systemBackground} strokeWidth={2.6} />
                 </Pressable>
@@ -393,6 +437,13 @@ useEffect(() => {
             value={model}
             onChangeText={setModel}
             placeholder="e.g. G-Shock GA-2100, Prospex Alpinist"
+          />
+
+          <FormField
+            label="NICKNAME / CUSTOM NAME"
+            value={nickname}
+            onChangeText={setNickname}
+            placeholder="e.g. Daily Driver, Weekend Beater"
           />
 
           <FormField
@@ -631,6 +682,13 @@ useEffect(() => {
                   />
                 )}
               </View>
+
+              <FormField
+                label="SELLER / RETAILER"
+                value={seller}
+                onChangeText={setSeller}
+                placeholder="e.g. Tourneau, AD NYC, Chrono24 Seller"
+              />
             </>
           ) : (
             <>
@@ -669,6 +727,13 @@ useEffect(() => {
                   })}
                 </View>
               </View>
+
+              <FormField
+                label="SELLER / RETAILER"
+                value={seller}
+                onChangeText={setSeller}
+                placeholder="e.g. Trusted Dealer, Grey Market, Boutique"
+              />
 
               <FormField
                 label="STORE / LISTING URL"
