@@ -39,6 +39,7 @@ import {
   shadows,
   spacing,
 } from '../../theme';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 const SORT_OPTIONS = ['Recently Added', 'Battery Status', 'Most Worn', 'Brand A-Z'] as const;
 type SortOption = (typeof SORT_OPTIONS)[number];
@@ -47,6 +48,7 @@ export default function VaultRoute() {
   const router = useRouter();
   const params = useLocalSearchParams<{ category?: string }>();
   const { width } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
   const horizontalPadding = Math.max(spacing.lg, Math.min(spacing.xxxl, width * 0.06));
   const numColumns = width >= 768 ? 3 : 2;
 
@@ -251,6 +253,7 @@ export default function VaultRoute() {
         contentContainerStyle={[
           styles.listContent,
           { paddingHorizontal: horizontalPadding },
+          { paddingTop: insets.top + spacing.xl, paddingBottom: insets.bottom + 160 },
         ]}
         columnWrapperStyle={styles.column}
         renderItem={({ item }) => (
@@ -500,7 +503,7 @@ export default function VaultRoute() {
       />
 
       {/* FLOATING INK FAB */}
-      <View style={styles.floatingFabContainer} pointerEvents="box-none">
+      <View style={[styles.floatingFabContainer, { bottom: insets.bottom + spacing.xl }]} pointerEvents="box-none">
         <Button
           variant="ink"
           size="lg"
@@ -583,7 +586,7 @@ export default function VaultRoute() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.surfaceCanvas as ColorValue },
-  listContent: { paddingTop: spacing.xl, paddingBottom: 160 },
+  listContent: { paddingBottom: 160 },
   headerRegion: { marginBottom: spacing.lg },
 
   greetingHero: {
