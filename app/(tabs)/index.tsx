@@ -1,876 +1,450 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import {
-  Archive,
-  ArrowDownUp,
-  Check,
-  ChevronDown,
-  Folder,
-  Plus,
-  RotateCcw,
-  Search,
-  X,
-} from 'lucide-react-native';
-import {
-  FlatList,
-  Modal,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  TextInput,
-  useWindowDimensions,
-  View,
-  type ColorValue,
-} from 'react-native';
-import { CreateCollectionModal } from '../../components/CreateCollectionModal';
-import { WatchImageCard, batteryMonthsLeft } from '../../components/WatchImageCard';
-import {
-  Button,
-  EmptyState,
-  ThemedText,
-} from '../../components';
-import { useWatchContext } from '../../context/WatchContext';
-import {
-  accent,
-  battery as batteryColors,
-  colors,
-  motion,
-  radius,
-  shadows,
-  spacing,
-} from '../../theme';
+import { useState } from 'react';
+import { useRouter } from 'expo-router';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Svg, { Circle, Line, Path, Rect } from 'react-native-svg';
 
-const SORT_OPTIONS = ['Recently Added', 'Battery Status', 'Most Worn', 'Brand A-Z'] as const;
-type SortOption = (typeof SORT_OPTIONS)[number];
+const FILTERS = ['All', 'Chrono', 'Dress', 'Diver'] as const;
+
+type Filter = (typeof FILTERS)[number];
+
+type BrandCard = {
+  name: string;
+  count: number;
+  color: string;
+  icon: 'casio' | 'rolex' | 'tissot' | 'seiko';
+};
+
+const BRAND_CARDS: BrandCard[] = [
+  { name: 'CASIO', count: 3, color: '#8BB896', icon: 'casio' },
+  { name: 'ROLEX', count: 4, color: '#1E1E1E', icon: 'rolex' },
+  { name: 'TISSOT', count: 2, color: '#D94E3B', icon: 'tissot' },
+  { name: 'SEIKO', count: 5, color: '#432824', icon: 'seiko' },
+];
+
+function HeaderWatchIcon() {
+  return (
+    <Svg width={18} height={18} viewBox="0 0 18 18" fill="none">
+      <Circle cx={9} cy={9} r={5.5} stroke="#FFFFFF" strokeWidth={1.4} />
+      <Path d="M7 3.5h4l1 2H6l1-2ZM6 12.5h6l-1 2H7l-1-2Z" fill="#FFFFFF" />
+      <Line x1={9} y1={5.8} x2={9} y2={9} stroke="#FFFFFF" strokeWidth={1.2} strokeLinecap="round" />
+      <Line x1={9} y1={9} x2={11.5} y2={10.2} stroke="#FFFFFF" strokeWidth={1.2} strokeLinecap="round" />
+    </Svg>
+  );
+}
+
+function SearchIcon() {
+  return (
+    <Svg width={22} height={22} viewBox="0 0 24 24" fill="none">
+      <Circle cx={10.5} cy={10.5} r={6.5} stroke="#FFFFFF" strokeWidth={1.8} />
+      <Line x1={15.2} y1={15.2} x2={20.5} y2={20.5} stroke="#FFFFFF" strokeWidth={1.8} strokeLinecap="round" />
+    </Svg>
+  );
+}
+
+function FilterIcon() {
+  return (
+    <Svg width={28} height={28} viewBox="0 0 28 28" fill="none">
+      <Line x1={4} y1={7} x2={24} y2={7} stroke="#FFFFFF" strokeWidth={2} strokeLinecap="square" />
+      <Line x1={4} y1={14} x2={19} y2={14} stroke="#FFFFFF" strokeWidth={2} strokeLinecap="square" />
+      <Line x1={4} y1={21} x2={14} y2={21} stroke="#FFFFFF" strokeWidth={2} strokeLinecap="square" />
+    </Svg>
+  );
+}
+
+function CasioIcon() {
+  return (
+    <Svg width={46} height={46} viewBox="0 0 44 44" fill="none">
+      <Path d="M15 8h14l3 3v22l-3 3H15l-3-3V11l3-3Z" stroke="rgba(255,255,255,0.75)" strokeWidth={1.6} />
+      <Rect x={16} y={12} width={12} height={12} rx={1} stroke="rgba(255,255,255,0.75)" strokeWidth={1.4} />
+      <Rect x={18} y={26} width={8} height={6} rx={1} stroke="rgba(255,255,255,0.75)" strokeWidth={1.2} />
+      <Circle cx={32} cy={15} r={2} stroke="rgba(255,255,255,0.75)" strokeWidth={1.2} />
+    </Svg>
+  );
+}
+
+function RolexIcon() {
+  return (
+    <Svg width={46} height={46} viewBox="0 0 44 44" fill="none">
+      <Circle cx={22} cy={24} r={11} stroke="rgba(255,255,255,0.75)" strokeWidth={1.6} />
+      <Path d="M15 13h14l3 4H12l3-4ZM15 35h14l3-4H12l3 4Z" stroke="rgba(255,255,255,0.75)" strokeWidth={1.4} />
+      <Path d="M22 16v8l5 3" stroke="rgba(255,255,255,0.75)" strokeWidth={1.4} strokeLinecap="round" />
+      <Circle cx={22} cy={24} r={1.5} fill="rgba(255,255,255,0.75)" />
+      <Rect x={19} y={3} width={6} height={8} rx={1} stroke="rgba(255,255,255,0.75)" strokeWidth={1.3} />
+    </Svg>
+  );
+}
+
+function TissotIcon() {
+  return (
+    <Svg width={46} height={46} viewBox="0 0 44 44" fill="none">
+      <Circle cx={22} cy={22} r={12} stroke="rgba(255,255,255,0.75)" strokeWidth={1.6} />
+      <Rect x={18} y={7} width={8} height={4} rx={1} stroke="rgba(255,255,255,0.75)" strokeWidth={1.3} />
+      <Rect x={18} y={33} width={8} height={4} rx={1} stroke="rgba(255,255,255,0.75)" strokeWidth={1.3} />
+      <Path d="M22 13v9l6 3" stroke="rgba(255,255,255,0.75)" strokeWidth={1.4} strokeLinecap="round" />
+      <Circle cx={22} cy={22} r={1.2} fill="rgba(255,255,255,0.75)" />
+    </Svg>
+  );
+}
+
+function SeikoIcon() {
+  return (
+    <Svg width={46} height={46} viewBox="0 0 44 44" fill="none">
+      <Circle cx={22} cy={23} r={11} stroke="rgba(255,255,255,0.75)" strokeWidth={1.6} />
+      <Path d="M14 12h16l3 5H11l3-5ZM14 34h16l3-5H11l3 5Z" stroke="rgba(255,255,255,0.75)" strokeWidth={1.3} />
+      <Circle cx={22} cy={23} r={7} stroke="rgba(255,255,255,0.75)" strokeWidth={1} />
+      <Path d="M22 16v7l5 3M31 20l3-2M31 26l3 2" stroke="rgba(255,255,255,0.75)" strokeWidth={1.3} strokeLinecap="round" />
+    </Svg>
+  );
+}
+
+function BrandIcon({ name }: { name: BrandCard['icon'] }) {
+  if (name === 'casio') return <CasioIcon />;
+  if (name === 'rolex') return <RolexIcon />;
+  if (name === 'tissot') return <TissotIcon />;
+  return <SeikoIcon />;
+}
+
+function NavWatchIcon() {
+  return (
+    <Svg width={22} height={22} viewBox="0 0 24 24" fill="none">
+      <Circle cx={12} cy={12} r={6} stroke="#8BB896" strokeWidth={1.7} />
+      <Path d="M9.5 4h5l1.2 2.5h-7.4L9.5 4ZM9.5 20h5l1.2-2.5h-7.4L9.5 20Z" stroke="#8BB896" strokeWidth={1.3} />
+      <Path d="M12 8.5V12l3 1.7" stroke="#8BB896" strokeWidth={1.4} strokeLinecap="round" />
+    </Svg>
+  );
+}
+
+function DocumentIcon() {
+  return (
+    <Svg width={21} height={21} viewBox="0 0 24 24" fill="none">
+      <Path d="M6 3.5h8l4 4v13H6v-17Z" stroke="#8E8E8E" strokeWidth={1.6} strokeLinejoin="round" />
+      <Path d="M14 3.5v4h4M9 11h6M9 15h6" stroke="#8E8E8E" strokeWidth={1.4} strokeLinecap="round" />
+    </Svg>
+  );
+}
+
+function BookmarkIcon() {
+  return (
+    <Svg width={21} height={21} viewBox="0 0 24 24" fill="none">
+      <Path d="M6.5 3.5h11v17l-5.5-3.8-5.5 3.8v-17Z" stroke="#8E8E8E" strokeWidth={1.6} strokeLinejoin="round" />
+    </Svg>
+  );
+}
+
+function BookIcon() {
+  return (
+    <Svg width={20} height={20} viewBox="0 0 24 24" fill="none">
+      <Rect
+        x={5.5}
+        y={3.5}
+        width={13}
+        height={17}
+        rx={2.5}
+        stroke="#8E8E8E"
+        strokeWidth={1.6}
+      />
+      <Line
+        x1={5.5}
+        y1={16.5}
+        x2={18.5}
+        y2={16.5}
+        stroke="#8E8E8E"
+        strokeWidth={1.5}
+      />
+    </Svg>
+  );
+}
+
+function PlusIcon() {
+  return (
+    <Svg width={22} height={22} viewBox="0 0 24 24" fill="none">
+      <Line
+        x1={12}
+        y1={5}
+        x2={12}
+        y2={19}
+        stroke="#1C1C1C"
+        strokeWidth={2.1}
+        strokeLinecap="round"
+      />
+      <Line
+        x1={5}
+        y1={12}
+        x2={19}
+        y2={12}
+        stroke="#1C1C1C"
+        strokeWidth={2.1}
+        strokeLinecap="round"
+      />
+    </Svg>
+  );
+}
 
 export default function VaultRoute() {
   const router = useRouter();
-  const params = useLocalSearchParams<{ category?: string }>();
-  const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
-  const horizontalPadding = Math.max(spacing.lg, Math.min(spacing.xxxl, width * 0.06));
-  const numColumns = width >= 768 ? 3 : 2;
-
-  const { ownedWatches, collections, createCollection, logWearToday, refreshWatches } =
-    useWatchContext();
-
-  const [searchQuery, setSearchQuery] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState(params.category || 'All');
-
-  useEffect(() => {
-    if (params.category) {
-      setSelectedCategory(params.category);
-    }
-  }, [params.category]);
-
-  const [sortOption, setSortOption] = useState<SortOption>('Recently Added');
-  const [sortModalVisible, setSortModalVisible] = useState(false);
-  const [justWornId, setJustWornId] = useState<string | null>(null);
-  const [isCollectionModalOpen, setIsCollectionModalOpen] = useState(false);
-
-  useFocusEffect(
-    useCallback(() => {
-      refreshWatches().catch(() => undefined);
-    }, [refreshWatches])
-  );
-
-  const activeCollection = useMemo(() => {
-    if (selectedCategory === 'All' || selectedCategory === 'All Watches') return null;
-    return (
-      collections.find(
-        (c) => c.name.toLowerCase() === selectedCategory.toLowerCase() || c.id === selectedCategory
-      ) || null
-    );
-  }, [collections, selectedCategory]);
-
-  const collectionCounts = useMemo(() => {
-    const counts: Record<string, number> = {};
-    for (const col of collections) {
-      if (col.id === 'all' || col.name === 'All Watches') {
-        counts[col.name] = ownedWatches.length;
-      } else {
-        counts[col.name] = ownedWatches.filter((w) => {
-          if (w.collection_id === col.id) return true;
-          if (
-            col.id === 'casio-ga2100' &&
-            ((w.brand || '').toLowerCase().includes('casio') ||
-              (w.model_name || '').toLowerCase().includes('2100'))
-          ) {
-            return true;
-          }
-          if (
-            col.id === 'vintage-divers' &&
-            ((w.model_name || '').toLowerCase().includes('alpinist') ||
-              (w.notes || '').toLowerCase().includes('diver'))
-          ) {
-            return true;
-          }
-          return false;
-        }).length;
-      }
-    }
-    return counts;
-  }, [collections, ownedWatches]);
-
-  const filteredWatches = useMemo(() => {
-    let list = ownedWatches;
-
-    if (selectedCategory !== 'All' && selectedCategory !== 'All Watches') {
-      list = list.filter((watch) => {
-        const col = collections.find(
-          (c) => c.name.toLowerCase() === selectedCategory.toLowerCase() || c.id === selectedCategory
-        );
-        if (col && watch.collection_id === col.id) return true;
-        if (watch.collection_id === selectedCategory) return true;
-
-        const target = selectedCategory.toLowerCase();
-        const w = watch as any;
-        if (w.category && String(w.category).toLowerCase() === target) return true;
-        if (w.subVault && String(w.subVault).toLowerCase() === target) return true;
-        if (Array.isArray(w.tags) && w.tags.some((t: any) => String(t).toLowerCase() === target)) {
-          return true;
-        }
-
-        if (
-          target.includes('casio') &&
-          ((watch.brand || '').toLowerCase().includes('casio') ||
-            (watch.model_name || '').toLowerCase().includes('2100'))
-        ) {
-          return true;
-        }
-        if (
-          target.includes('diver') &&
-          ((watch.model_name || '').toLowerCase().includes('alpinist') ||
-            (watch.notes || '').toLowerCase().includes('diver'))
-        ) {
-          return true;
-        }
-        return false;
-      });
-    }
-
-    const query = searchQuery.trim().toLowerCase();
-    if (query) {
-      list = list.filter((watch) => {
-        const brand = (watch.brand || '').toLowerCase();
-        const model = (watch.model_name || (watch as any).modelName || '').toLowerCase();
-        const ref = (watch.reference_number || (watch as any).referenceNumber || '').toLowerCase();
-        const colorway = (watch.colorway || '').toLowerCase();
-        return (
-          brand.includes(query) ||
-          model.includes(query) ||
-          ref.includes(query) ||
-          colorway.includes(query)
-        );
-      });
-    }
-
-    const sorted = [...list];
-    if (sortOption === 'Battery Status') {
-      sorted.sort((a, b) => {
-        const monthsA = batteryMonthsLeft(a);
-        const monthsB = batteryMonthsLeft(b);
-        const urgentA = monthsA !== null && monthsA <= 2;
-        const urgentB = monthsB !== null && monthsB <= 2;
-        if (urgentA && !urgentB) return -1;
-        if (!urgentA && urgentB) return 1;
-        if (monthsA !== null && monthsB !== null) return monthsA - monthsB;
-        if (monthsA !== null && monthsB === null) return -1;
-        if (monthsA === null && monthsB !== null) return 1;
-        return 0;
-      });
-    } else if (sortOption === 'Most Worn') {
-      sorted.sort((a, b) => {
-        const countA = a.worn_count ?? (a as any).wearCount ?? 0;
-        const countB = b.worn_count ?? (b as any).wearCount ?? 0;
-        return countB - countA;
-      });
-    } else if (sortOption === 'Brand A-Z') {
-      sorted.sort((a, b) => (a.brand || '').localeCompare(b.brand || ''));
-    } else {
-      sorted.sort((a, b) => {
-        const timeA = a.created_at ? new Date(a.created_at).getTime() : 0;
-        const timeB = b.created_at ? new Date(b.created_at).getTime() : 0;
-        return timeB - timeA;
-      });
-    }
-
-    return sorted;
-  }, [ownedWatches, selectedCategory, collections, searchQuery, sortOption]);
-
-  const attentionCount = useMemo(() => {
-    return ownedWatches.filter((watch) => {
-      const m = (watch.movement_type || (watch as any).movementType || '').toLowerCase();
-      if (m === 'automatic' || m === 'manual') return false;
-      const months = batteryMonthsLeft(watch);
-      return months !== null && months <= 2;
-    }).length;
-  }, [ownedWatches]);
-
-  const handleWearToday = useCallback(
-    async (id: string) => {
-      setJustWornId(id);
-      try {
-        try {
-          const Haptics = require('expo-haptics');
-          Haptics.impactAsync?.(Haptics.ImpactFeedbackStyle?.Light);
-        } catch {
-          /* haptics optional */
-        }
-        await logWearToday(id);
-      } catch (err) {
-        console.error('Failed to log wear today:', err);
-      }
-      setTimeout(() => {
-        setJustWornId((curr) => (curr === id ? null : curr));
-      }, motion.base * 6);
-    },
-    [logWearToday]
-  );
-
-  const totalValue = useMemo(
-    () => ownedWatches.reduce((s, w) => s + (w.purchase_price ?? 0), 0),
-    [ownedWatches]
-  );
-  const totalWornThisWeek = useMemo(() => {
-    const weekAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
-    return ownedWatches.reduce((s, w) => {
-      const dates = (w as any).wornDates as string[] | undefined;
-      if (!dates) return s;
-      return s + dates.filter((d) => new Date(d).getTime() >= weekAgo).length;
-    }, 0);
-  }, [ownedWatches]);
+  const [activeFilter, setActiveFilter] = useState<Filter>('All');
 
   return (
     <View style={styles.screen}>
-      <FlatList
-        key={numColumns}
-        data={filteredWatches}
-        numColumns={numColumns}
-        keyExtractor={(item) => item.id}
-        contentInsetAdjustmentBehavior="automatic"
-        contentContainerStyle={[
-          styles.listContent,
-          { paddingHorizontal: horizontalPadding },
-          { paddingTop: insets.top + spacing.xl, paddingBottom: insets.bottom + 160 },
-        ]}
-        columnWrapperStyle={styles.column}
-        renderItem={({ item }) => (
-          <WatchImageCard
-            watch={item}
-            isJustWorn={justWornId === item.id}
-            onPress={() => router.push(`/watch/${item.id}`)}
-            onWearToday={handleWearToday}
-          />
-        )}
-        ListHeaderComponent={
-          <View style={styles.headerRegion}>
-            {/* PEACH CREAM BENTO HERO */}
-            <View style={styles.greetingHero}>
-              <View style={styles.heroTopRow}>
-                <View style={{ flex: 1, minWidth: 0 }}>
-                  <ThemedText variant="micro" color="peach" style={styles.heroEyebrow}>
-                    DIAL DECK · VAULT
-                  </ThemedText>
-                  <ThemedText variant="display" style={styles.heroTitle}>
-                    My Collection
-                  </ThemedText>
-                </View>
-              </View>
-
-              {attentionCount > 0 ? (
-                <View style={styles.attentionBanner}>
-                  <View style={[styles.attentionDot, { backgroundColor: accent.rose as ColorValue }]} />
-                  <ThemedText variant="body" style={styles.attentionText}>
-                    {attentionCount} {attentionCount === 1 ? 'watch needs battery attention' : 'watches need battery attention'}
-                  </ThemedText>
-                </View>
-              ) : null}
-
-              {/* STAT BENDO — 3 chunky cards */}
-              <View style={styles.heroStats}>
-                <View style={[styles.heroStatCard, { backgroundColor: colors.surfacePrimary as ColorValue }]}>
-                  <ThemedText variant="eyebrow" color="peach">
-                    PIECES
-                  </ThemedText>
-                  <ThemedText variant="title1" style={{ marginTop: 4, color: colors.textPrimary as ColorValue }}>
-                    {String(ownedWatches.length).padStart(2, '0')}
-                  </ThemedText>
-                </View>
-                <View style={[styles.heroStatCard, { backgroundColor: '#FFF1E0' as ColorValue }]}>
-                  <ThemedText variant="eyebrow" color="peach">
-                    TOTAL VALUE
-                  </ThemedText>
-                  <ThemedText variant="title1" style={{ marginTop: 4, color: colors.textPrimary as ColorValue }} selectable>
-                    {totalValue > 0 ? `$${totalValue.toLocaleString()}` : '—'}
-                  </ThemedText>
-                </View>
-                <View style={[styles.heroStatCard, { backgroundColor: accent.peach as ColorValue }]}>
-                  <ThemedText variant="eyebrow" style={{ color: '#5C260A' as ColorValue }}>
-                    WORN · 7D
-                  </ThemedText>
-                  <ThemedText variant="title1" style={{ marginTop: 4, color: '#FFFBF2' as ColorValue }}>
-                    {String(totalWornThisWeek).padStart(2, '0')}
-                  </ThemedText>
-                </View>
-              </View>
-            </View>
-
-            {/* SEARCH BAR */}
-            <View style={styles.searchBar}>
-              <View style={styles.searchIconWrap}>
-                <Search size={18} color={accent.peach as ColorValue} />
-              </View>
-              <TextInput
-                value={searchQuery}
-                onChangeText={setSearchQuery}
-                placeholder="Search brand, model, reference, colorway…"
-                placeholderTextColor={colors.textTertiary as ColorValue}
-                style={styles.searchInput}
-                autoCorrect={false}
-                clearButtonMode="while-editing"
-              />
-              {searchQuery.length > 0 ? (
-                <Pressable
-                  accessibilityLabel="Clear search"
-                  onPress={() => setSearchQuery('')}
-                  hitSlop={8}
-                  style={styles.clearSearchButton}
-                >
-                  <X size={16} color={colors.textSecondary as ColorValue} />
-                </Pressable>
-              ) : null}
-            </View>
-
-            {/* HORIZONTAL COLLECTION CHIPS */}
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.filters}
-            >
-              {collections.map((col) => {
-                const count = collectionCounts[col.name] ?? 0;
-                const isSelected =
-                  selectedCategory === col.name ||
-                  (col.id === 'all' &&
-                    (selectedCategory === 'All' || selectedCategory === 'All Watches'));
-                return (
-                  <Pressable
-                    key={col.id}
-                    onPress={() => setSelectedCategory(col.name)}
-                    style={({ pressed }) => [
-                      styles.pill,
-                      isSelected && styles.pillActive,
-                      pressed && { opacity: 0.9, transform: [{ scale: 0.97 }] },
-                    ]}
-                  >
-                    <ThemedText
-                      variant="caption"
-                      numberOfLines={1}
-                      style={[styles.pillText, isSelected && styles.pillTextActive]}
-                    >
-                      {isSelected ? `${col.name}  ·  ${count}` : `${col.name} (${count})`}
-                    </ThemedText>
-                  </Pressable>
-                );
-              })}
-
-              <Pressable
-                accessibilityLabel="Create new collection"
-                style={({ pressed }) => [
-                  styles.newCollectionPill,
-                  pressed && { opacity: 0.9, transform: [{ scale: 0.97 }] },
-                ]}
-                onPress={() => setIsCollectionModalOpen(true)}
-              >
-                <View style={styles.newPillIconWrap}>
-                  <Plus size={15} color={accent.peach as ColorValue} />
-                </View>
-                <ThemedText
-                  variant="caption"
-                  numberOfLines={1}
-                  style={styles.newCollectionPillText}
-                >
-                  New Collection
-                </ThemedText>
-              </Pressable>
-            </ScrollView>
-
-            {/* ACTIVE COLLECTION SUB-CARD */}
-            {activeCollection ? (
-              <View style={styles.subCollectionCard}>
-                <View style={styles.subCollectionTop}>
-                  <View
-                    style={[
-                      styles.subCollectionIconCircle,
-                      activeCollection.color
-                        ? { backgroundColor: `${activeCollection.color}18` }
-                        : undefined,
-                    ]}
-                  >
-                    <Folder size={22} color={activeCollection.color ?? (accent.peach as ColorValue)} />
-                  </View>
-                  <View style={{ flex: 1, minWidth: 0 }}>
-                    <ThemedText variant="micro" color="tertiary">
-                      COLLECTION
-                    </ThemedText>
-                    <ThemedText variant="title2" style={{ marginTop: 4 }} selectable>
-                      {activeCollection.name}
-                    </ThemedText>
-                    {activeCollection.description ? (
-                      <ThemedText variant="caption" style={{ marginTop: 6 }} selectable numberOfLines={2}>
-                        {activeCollection.description}
-                      </ThemedText>
-                    ) : null}
-                  </View>
-                </View>
-                <View style={styles.subCollectionFooter}>
-                  <ThemedText variant="body" style={{ color: colors.textSecondary as ColorValue, fontWeight: '800' }}>
-                    {filteredWatches.length}{' '}
-                    {filteredWatches.length === 1 ? 'Timepiece' : 'Timepieces'}
-                  </ThemedText>
-                </View>
-              </View>
-            ) : null}
-
-            {/* RESULTS + SORT */}
-            <View style={styles.sortRow}>
-              <ThemedText variant="headline" color="primary">
-                {filteredWatches.length}{' '}
-                {filteredWatches.length === 1 ? 'Timepiece' : 'Timepieces'}
-              </ThemedText>
-              <Pressable
-                accessibilityLabel="Sort options"
-                style={({ pressed }) => [styles.sortTrigger, pressed && { opacity: 0.9, transform: [{ scale: 0.97 }] }]}
-                onPress={() => setSortModalVisible(true)}
-              >
-                <View style={styles.sortIconWrap}>
-                  <ArrowDownUp size={15} color={accent.peach as ColorValue} />
-                </View>
-                <ThemedText variant="caption" style={styles.sortTriggerText}>
-                  {sortOption}
-                </ThemedText>
-                <ChevronDown size={15} color={colors.textSecondary as ColorValue} />
-              </Pressable>
-            </View>
-          </View>
-        }
-        ListEmptyComponent={
-          ownedWatches.length === 0 ? (
-            <EmptyState
-              icon={Archive}
-              title="Start your vault"
-              description="Add an owned watch to start building your collection."
-              action={{
-                variant: 'primary',
-                title: 'ADD YOUR FIRST WATCH',
-                icon: Plus,
-                size: 'md',
-                onPress: () => router.push('/add-watch'),
-              }}
-              minHeight={380}
-            />
-          ) : (
-            <View style={styles.noResults}>
-              <View style={styles.noResultsIconCircle}>
-                <Search size={32} color={accent.peach as ColorValue} />
-              </View>
-              <ThemedText variant="title1" style={{ textAlign: 'center' }}>
-                No matches
-              </ThemedText>
-              <ThemedText variant="body" color="secondary" style={styles.noResultsText}>
-                {searchQuery
-                  ? `No timepieces found matching "${searchQuery}".`
-                  : `No timepieces in "${selectedCategory}".`}
-              </ThemedText>
-              <Button
-                variant="ink"
-                size="md"
-                icon={RotateCcw}
-                title="Reset Filters"
-                onPress={() => {
-                  setSearchQuery('');
-                  setSelectedCategory('All');
-                  setSortOption('Recently Added');
-                }}
-                style={{ marginTop: spacing.xxl }}
-              />
-            </View>
-          )
-        }
-        showsVerticalScrollIndicator={false}
-      />
-
-      {/* FLOATING INK FAB */}
-      <View style={[styles.floatingFabContainer, { bottom: insets.bottom + spacing.xl }]} pointerEvents="box-none">
-        <Button
-          variant="ink"
-          size="lg"
-          icon={Plus}
-          title="Add Watch"
-          onPress={() => router.push('/add-watch')}
-          accessibilityLabel="Add a watch to your vault"
-        />
+      <View style={[styles.header, { paddingTop: insets.top + 12 }]}>
+        <View style={styles.wordmarkRow}>
+          <HeaderWatchIcon />
+          <Text style={styles.wordmark}>Dial Deck</Text>
+        </View>
+        <Pressable accessibilityLabel="Search" style={styles.searchButton}>
+          <SearchIcon />
+        </Pressable>
       </View>
 
-      {/* SORT MODAL */}
-      <Modal
-        visible={sortModalVisible}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setSortModalVisible(false)}
-      >
-        <Pressable style={styles.modalBackdrop} onPress={() => setSortModalVisible(false)}>
-          <Pressable style={styles.modalSheet} onPress={(e) => e.stopPropagation()}>
-            <View style={styles.modalGrabber} />
-            <View style={styles.modalHeader}>
-              <ThemedText variant="title2">Sort Timepieces</ThemedText>
-              <Pressable
-                onPress={() => setSortModalVisible(false)}
-                style={({ pressed }) => [styles.modalCloseChip, pressed && { opacity: 0.85 }]}
-                accessibilityLabel="Close sort modal"
-              >
-                <X size={18} color={colors.textSecondary as ColorValue} />
-              </Pressable>
-            </View>
-            <View style={styles.modalOptions}>
-              {SORT_OPTIONS.map((option) => {
-                const isSelected = sortOption === option;
-                return (
-                  <Pressable
-                    key={option}
-                    style={({ pressed }) => [
-                      styles.modalOptionItem,
-                      isSelected && styles.modalOptionItemActive,
-                      pressed && { opacity: 0.95 },
-                    ]}
-                    onPress={() => {
-                      setSortOption(option);
-                      setSortModalVisible(false);
-                    }}
-                  >
-                    <ThemedText
-                      variant="headline"
-                      style={[
-                        styles.modalOptionText,
-                        isSelected && styles.modalOptionTextActive,
-                      ]}
-                    >
-                      {option}
-                    </ThemedText>
-                    {isSelected ? (
-                      <View style={styles.modalCheckWrap}>
-                        <Check size={18} color={'#FFFBF2' as ColorValue} />
-                      </View>
-                    ) : null}
-                  </Pressable>
-                );
-              })}
-            </View>
+      <View style={styles.filterRow}>
+        <FilterIcon />
+        {FILTERS.map((filter) => (
+          <Pressable
+            key={filter}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: activeFilter === filter }}
+            onPress={() => setActiveFilter(filter)}
+            style={[
+              styles.filterPill,
+              activeFilter === filter ? styles.filterPillActive : styles.filterPillInactive,
+            ]}
+          >
+            <Text
+              style={[
+                styles.filterText,
+                activeFilter === filter ? styles.filterTextActive : styles.filterTextInactive,
+              ]}
+            >
+              {filter}
+            </Text>
           </Pressable>
-        </Pressable>
-      </Modal>
+        ))}
+      </View>
 
-      <CreateCollectionModal
-        isOpen={isCollectionModalOpen}
-        onClose={() => setIsCollectionModalOpen(false)}
-        onCreate={async (name, description, color) => {
-          await createCollection(name, description, color);
-          setSelectedCategory(name);
-        }}
-      />
+      <View style={styles.cardStack}>
+        {BRAND_CARDS.map((card, index) => {
+          const isLast = index === BRAND_CARDS.length - 1;
+          return (
+            <Pressable
+              key={card.name}
+              accessibilityLabel={`${card.name}, ${card.count} timepieces`}
+              onPress={() => router.push({ pathname: '/(tabs)', params: { brand: card.name } })}
+              style={[
+                styles.brandCard,
+                { backgroundColor: card.color },
+                index > 0 && styles.overlapCard,
+                isLast && styles.lastCard,
+              ]}
+            >
+              <View>
+                <Text style={styles.brandName}>{card.name}</Text>
+                <Text style={styles.timepieceCount}>{card.count} Timepieces</Text>
+              </View>
+              <BrandIcon name={card.icon} />
+            </Pressable>
+          );
+        })}
+      </View>
+
+      <View style={[styles.bottomNavigation, { bottom: Math.max(insets.bottom, 16) + 6 }]}>
+        <View style={styles.dock}>
+          <Pressable accessibilityLabel="Watch collection" style={styles.navItem}>
+            <NavWatchIcon />
+            <View style={styles.activeDot} />
+          </Pressable>
+          <Pressable
+            accessibilityLabel="Documents"
+            style={styles.navItem}
+            onPress={() => router.push('/(tabs)/wishlist')}
+          >
+            <DocumentIcon />
+          </Pressable>
+          <Pressable
+            accessibilityLabel="Wishlist"
+            style={styles.navItem}
+            onPress={() => router.push('/(tabs)/wishlist')}
+          >
+            <BookmarkIcon />
+          </Pressable>
+          <Pressable accessibilityLabel="Glossary" style={styles.navItem}>
+            <BookIcon />
+          </Pressable>
+        </View>
+
+        <Pressable
+          accessibilityLabel="Add watch"
+          onPress={() => router.push('/add-watch')}
+          style={({ pressed }) => [styles.fabHitbox, pressed && styles.fabPressed]}
+        >
+          <View style={styles.fabCircle}>
+            <PlusIcon />
+          </View>
+        </Pressable>
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.surfaceCanvas as ColorValue },
-  listContent: { paddingBottom: 160 },
-  headerRegion: { marginBottom: spacing.lg },
-
-  greetingHero: {
-    backgroundColor: accent.peachCream as ColorValue,
-    borderRadius: radius.xl,
-    borderCurve: 'continuous',
-    padding: spacing.xl,
-    marginBottom: spacing.xl,
-    boxShadow: shadows.raised,
-    overflow: 'hidden',
-  },
-  heroTopRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'space-between',
-  },
-  heroEyebrow: { letterSpacing: 3, fontWeight: '900' },
-  heroTitle: { marginTop: spacing.sm, letterSpacing: -1.4 },
-
-  attentionBanner: {
-    marginTop: spacing.lg,
-    backgroundColor: accent.peachSoft as ColorValue,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    borderRadius: radius.lg,
-    alignSelf: 'flex-start',
-    borderCurve: 'continuous',
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    boxShadow: shadows.subtle,
-  },
-  attentionDot: {
-    width: 9,
-    height: 9,
-    borderRadius: 4.5,
-  },
-  attentionText: {
-    fontWeight: '800',
-    color: colors.textPrimary as ColorValue,
-  },
-
-  heroStats: {
-    flexDirection: 'row',
-    alignItems: 'stretch',
-    gap: spacing.sm,
-    marginTop: spacing.xl,
-  },
-  heroStatCard: {
+  screen: {
     flex: 1,
-    minWidth: 0,
-    borderRadius: radius.lg,
-    borderCurve: 'continuous',
-    padding: spacing.md,
-    boxShadow: shadows.subtle,
+    backgroundColor: '#1C1C1C',
   },
-
-  searchBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: colors.surfacePrimary as ColorValue,
-    borderRadius: radius.lg,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 6,
-    marginBottom: spacing.lg,
-    borderCurve: 'continuous',
-    boxShadow: shadows.soft,
-  },
-  searchIconWrap: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: accent.peachCream as ColorValue,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: spacing.xs,
-    flexShrink: 0,
-  },
-  searchInput: {
-    flex: 1,
-    fontSize: 15,
-    color: colors.textPrimary as ColorValue,
-    paddingVertical: 10,
-    paddingHorizontal: 4,
-    fontWeight: '600',
-  },
-  clearSearchButton: {
-    padding: spacing.xs,
-    marginHorizontal: spacing.xs,
-  },
-
-  filters: { gap: spacing.sm, paddingBottom: spacing.md, paddingRight: spacing.xs },
-  pill: {
-    backgroundColor: colors.surfacePrimary as ColorValue,
-    paddingHorizontal: spacing.lg,
-    paddingVertical: 11,
-    borderRadius: radius.pill,
-    borderCurve: 'continuous',
-    boxShadow: shadows.subtle,
-  },
-  pillActive: {
-    backgroundColor: accent.peach as ColorValue,
-    boxShadow: shadows.soft,
-  },
-  pillText: { color: colors.textSecondary as ColorValue, fontWeight: '800' },
-  pillTextActive: { color: '#FFFBF2' as ColorValue, fontWeight: '900', letterSpacing: 0.3 },
-  newCollectionPill: {
-    backgroundColor: accent.peachSoft as ColorValue,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 4,
-    paddingRight: spacing.lg,
-    borderRadius: radius.pill,
-    borderCurve: 'continuous',
-    alignItems: 'center',
-    justifyContent: 'center',
-    flexDirection: 'row',
-    gap: spacing.xs,
-    boxShadow: shadows.subtle,
-  },
-  newPillIconWrap: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
-    backgroundColor: accent.peachCream as ColorValue,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  newCollectionPillText: { color: accent.peachInk as ColorValue, fontWeight: '900', letterSpacing: 0.2 },
-
-  subCollectionCard: {
-    backgroundColor: colors.surfacePrimary as ColorValue,
-    borderRadius: radius.xl,
-    padding: spacing.lg,
-    marginBottom: spacing.lg,
-    borderCurve: 'continuous',
-    boxShadow: shadows.soft,
-  },
-  subCollectionTop: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: spacing.md,
-  },
-  subCollectionIconCircle: {
-    width: 52,
-    height: 52,
-    borderRadius: 26,
-    backgroundColor: accent.peachCream as ColorValue,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderCurve: 'continuous',
-  },
-  subCollectionFooter: {
-    borderTopWidth: 1,
-    borderTopColor: colors.surfaceSecondary as ColorValue,
-    marginTop: spacing.lg,
-    paddingTop: spacing.md,
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-
-  sortRow: {
+  header: {
+    paddingHorizontal: 20,
+    paddingBottom: 0,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: spacing.md,
   },
-  sortTrigger: {
+  wordmarkRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    backgroundColor: colors.surfacePrimary as ColorValue,
-    borderRadius: radius.pill,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 6,
-    paddingRight: spacing.md,
-    borderCurve: 'continuous',
-    boxShadow: shadows.subtle,
   },
-  sortIconWrap: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
-    backgroundColor: accent.peachCream as ColorValue,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 2,
+  wordmark: {
+    color: '#FFFFFF',
+    fontSize: 19,
+    fontWeight: '700',
   },
-  sortTriggerText: { color: colors.textPrimary as ColorValue, fontWeight: '900', letterSpacing: 0.2 },
-
-  column: { gap: spacing.md, marginBottom: spacing.md },
-
-  noResults: {
-    borderRadius: radius.xl,
-    backgroundColor: colors.surfacePrimary as ColorValue,
-    padding: spacing.xxxxl,
-    paddingHorizontal: spacing.xl,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginVertical: spacing.lg,
-    borderCurve: 'continuous',
-    boxShadow: shadows.soft,
-  },
-  noResultsIconCircle: {
-    width: 80,
-    height: 80,
-    borderRadius: 40,
-    backgroundColor: accent.peachCream as ColorValue,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: spacing.lg,
-    boxShadow: shadows.subtle,
-  },
-  noResultsText: { marginTop: spacing.sm, textAlign: 'center', maxWidth: 280 },
-
-  floatingFabContainer: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: spacing.xl,
-    alignItems: 'center',
-  },
-
-  modalBackdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(15, 11, 7, 0.55)',
-    justifyContent: 'flex-end',
-  },
-  modalSheet: {
-    backgroundColor: colors.surfacePrimary as ColorValue,
-    borderTopLeftRadius: radius.xl,
-    borderTopRightRadius: radius.xl,
-    padding: spacing.xl,
-    paddingTop: spacing.md,
-    paddingBottom: spacing.xxxxl,
-    borderCurve: 'continuous',
-    boxShadow: shadows.overlay,
-  },
-  modalGrabber: {
-    alignSelf: 'center',
-    width: 48,
-    height: 5,
-    borderRadius: 3,
-    backgroundColor: colors.surfaceTertiary as ColorValue,
-    marginBottom: spacing.lg,
-  },
-  modalHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: spacing.xl,
-  },
-  modalCloseChip: {
+  searchButton: {
     width: 36,
     height: 36,
-    borderRadius: 18,
-    backgroundColor: colors.surfaceSecondary as ColorValue,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  modalOptions: { gap: spacing.sm },
-  modalOptionItem: {
+  filterRow: {
+    minHeight: 36,
+    marginTop: 18,
+    marginBottom: 22,
+    paddingHorizontal: 20,
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: spacing.md,
-    paddingHorizontal: spacing.lg,
-    borderRadius: radius.lg,
-    backgroundColor: colors.surfaceSecondary as ColorValue,
-    borderCurve: 'continuous',
-    minHeight: 58,
+    gap: 10,
   },
-  modalOptionItemActive: {
-    backgroundColor: accent.peach as ColorValue,
-    boxShadow: shadows.soft,
-  },
-  modalOptionText: { color: colors.textSecondary as ColorValue, fontWeight: '800' },
-  modalOptionTextActive: { color: '#FFFBF2' as ColorValue, fontWeight: '900' },
-  modalCheckWrap: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: 'rgba(0,0,0,0.12)',
+  filterPill: {
+    minHeight: 35,
+    borderRadius: 999,
+    paddingHorizontal: 18,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  filterPillActive: {
+    backgroundColor: '#8BB896',
+  },
+  filterPillInactive: {
+    backgroundColor: '#2C2C2C',
+  },
+  filterText: {
+    fontSize: 13.5,
+  },
+  filterTextActive: {
+    color: '#1C1C1C',
+    fontWeight: '600',
+  },
+  filterTextInactive: {
+    color: '#A3A3A3',
+    fontWeight: '500',
+  },
+  cardStack: {
+    flex: 1,
+    width: '100%',
+  },
+  brandCard: {
+    width: '100%',
+    height: 178,
+    paddingHorizontal: 24,
+    paddingTop: 30,
+    borderTopLeftRadius: 36,
+    borderTopRightRadius: 0,
+    borderBottomLeftRadius: 0,
+    borderBottomRightRadius: 0,
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+  },
+  overlapCard: {
+    marginTop: -18,
+  },
+  lastCard: {
+    flex: 1,
+    paddingBottom: 96,
+  },
+  brandName: {
+    color: '#FFFFFF',
+    fontSize: 30,
+    lineHeight: 36,
+    fontWeight: '800',
+    letterSpacing: 1.5,
+  },
+  timepieceCount: {
+    marginTop: 4,
+    color: 'rgba(255,255,255,0.78)',
+    fontSize: 14.5,
+    fontWeight: '500',
+  },
+  bottomNavigation: {
+    position: 'absolute',
+    left: 20,
+    right: 20,
+    height: 54,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  dock: {
+    flex: 1,
+    height: 54,
+    borderRadius: 27,
+    paddingHorizontal: 10,
+    backgroundColor: '#252525',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.05)',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-around',
+    elevation: 6,
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 8,
+  },
+  navItem: {
+    width: 44,
+    height: 54,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  activeDot: {
+    position: 'absolute',
+    bottom: 8,
+    width: 3.5,
+    height: 3.5,
+    borderRadius: 2,
+    backgroundColor: '#8BB896',
+  },
+  fabHitbox: {
+    width: 54,
+    height: 54,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  fabCircle: {
+    width: 54,
+    height: 54,
+    borderRadius: 27,
+    backgroundColor: '#8BB896',
+    alignItems: 'center',
+    justifyContent: 'center',
+    elevation: 6,
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 8,
+  },
+  fabPressed: {
+    opacity: 0.85,
   },
 });
